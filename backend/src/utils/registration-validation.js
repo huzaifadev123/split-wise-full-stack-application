@@ -3,9 +3,12 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function validateRegistrationInput(input = {}) {
   const errors = {};
-  const fullName = typeof input.fullName === "string" ? input.fullName.trim() : "";
+  const fullName =
+    typeof input.fullName === "string" ? input.fullName.trim() : "";
   const username =
-    typeof input.username === "string" ? input.username.trim().toLowerCase() : "";
+    typeof input.username === "string"
+      ? input.username.trim().toLowerCase()
+      : "";
   const email =
     typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
   const password = typeof input.password === "string" ? input.password : "";
@@ -24,7 +27,8 @@ export function validateRegistrationInput(input = {}) {
     Array.from(password).length < 8 ||
     Buffer.byteLength(password, "utf8") > 72
   ) {
-    errors.password = "Password must be at least 8 characters and no more than 72 bytes.";
+    errors.password =
+      "Password must be at least 8 characters and no more than 72 bytes.";
   }
 
   return {

@@ -1,8 +1,7 @@
 import multer from "multer";
-import { UPLOAD_STAGING_DIR } from "../utils/upload-storage.js";
 
 const upload = multer({
-  dest: UPLOAD_STAGING_DIR,
+  storage: multer.memoryStorage(),
   limits: {
     fields: 4,
     fieldSize: 2 * 1024,

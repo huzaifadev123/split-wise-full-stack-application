@@ -46,6 +46,18 @@ test("rejects malformed registration fields and bcrypt-overlong passwords", () =
   ]);
 });
 
+test("requires a password instead of accepting a password hash field", () => {
+  const result = validateRegistrationInput({
+    fullName: "Alex Rivera",
+    username: "alex_rivera",
+    email: "alex@example.com",
+    passwordHash: "client-hashed-password",
+  });
+
+  assert.ok(result.errors.password);
+  assert.equal(result.value.password, "");
+});
+
 test("registration endpoint rejects invalid input before database access", async (context) => {
   const response = await fetch(
     `${await getTestServerUrl(context)}/api/auth/register`,
@@ -89,5 +101,5 @@ test("registration endpoint rejects files whose contents are not an image", asyn
   const body = await response.json();
 
   assert.equal(response.status, 400);
-  assert.match(body.error, /JPEG, PNG, or WebP/);
+  assert.match(body.error, /JPEG, PNG, WebP, or AVIF/);
 });

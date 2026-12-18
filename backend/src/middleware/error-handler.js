@@ -7,6 +7,24 @@ export function notFoundHandler(_request, response) {
 export function errorHandler(error, _request, response, _next) {
   if (response.headersSent) return;
 
+  if (error.code === "CLOUDINARY_NOT_CONFIGURED") {
+    return response.status(503).json({
+      error: "Profile-picture storage is not configured.",
+    });
+  }
+
+  if (Number.isInteger(error.http_code)) {
+    console.error("Cloudinary request failed:", {
+      status: error.http_code,
+      message: error.message,
+    });
+    const message =
+      error.http_code === 404
+        ? "Cloudinary could not find this cloud. Check CLOUDINARY_CLOUD_NAME."
+        : "Cloudinary could not store the profile picture.";
+    return response.status(502).json({ error: message });
+  }
+
   if (error.type === "entity.too.large") {
     return response.status(413).json({ error: "Request body is too large." });
   }

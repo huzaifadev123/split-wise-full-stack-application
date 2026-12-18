@@ -1,34 +1,31 @@
-import { randomUUID } from "node:crypto";
-import { rename, unlink } from "node:fs/promises";
-import path from "node:path";
 import bcrypt from "bcryptjs";
-import { fileTypeFromFile } from "file-type";
+import { fileTypeFromBuffer } from "file-type";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 import { validateRegistrationInput } from "../utils/registration-validation.js";
-import { UPLOAD_DIR } from "../utils/upload-storage.js";
+import {
+  deleteProfilePicture,
+  uploadProfilePicture,
+} from "../services/cloudinary.js";
 
-const imageExtensions = new Map([
-  ["image/jpeg", ".jpg"],
-  ["image/png", ".png"],
-  ["image/webp", ".webp"],
+const supportedImageTypes = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/avif",
 ]);
 
-async function removeFile(filePath) {
-  if (!filePath) return;
-
+async function removeCloudinaryImage(publicId) {
+  if (!publicId) return;
   try {
-    await unlink(filePath);
+    await deleteProfilePicture(publicId);
   } catch (error) {
-    if (error.code !== "ENOENT") {
-      console.error("Could not remove an uploaded profile picture:", error);
-    }
+    console.error("Could not remove a profile picture from Cloudinary:", error);
   }
 }
 
 export async function registerUser(request, response, next) {
-  let stagedFilePath = request.file?.path;
-  let finalFilePath;
+  let cloudinaryPublicId;
   let registrationCompleted = false;
 
   try {
@@ -42,19 +39,16 @@ export async function registerUser(request, response, next) {
 
     let profilePicture;
     if (request.file) {
-      const detectedType = await fileTypeFromFile(request.file.path);
-      const extension = detectedType && imageExtensions.get(detectedType.mime);
-      if (!extension) {
+      const detectedType = await fileTypeFromBuffer(request.file.buffer);
+      if (!detectedType || !supportedImageTypes.has(detectedType.mime)) {
         return response.status(400).json({
-          error: "Profile picture must be a JPEG, PNG, or WebP image.",
+          error: "Profile picture must be a JPEG, PNG, WebP, or AVIF image.",
         });
       }
 
-      const filename = `${randomUUID()}${extension}`;
-      finalFilePath = path.join(UPLOAD_DIR, filename);
-      await rename(request.file.path, finalFilePath);
-      stagedFilePath = undefined;
-      profilePicture = `/uploads/${filename}`;
+      const uploadedImage = await uploadProfilePicture(request.file.buffer);
+      cloudinaryPublicId = uploadedImage.publicId;
+      profilePicture = uploadedImage.secureUrl;
     }
 
     const passwordHash = await bcrypt.hash(value.password, 12);
@@ -94,8 +88,7 @@ export async function registerUser(request, response, next) {
     return next(error);
   } finally {
     if (!registrationCompleted) {
-      await removeFile(stagedFilePath);
-      await removeFile(finalFilePath);
+      await removeCloudinaryImage(cloudinaryPublicId);
     }
   }
 }
