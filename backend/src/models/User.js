@@ -52,6 +52,11 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    profilePicturePublicId: {
+      type: String,
+      default: null,
+      select: false,
+    },
   },
   { timestamps: true },
 );
@@ -59,6 +64,7 @@ const userSchema = new mongoose.Schema(
 userSchema.set("toJSON", {
   transform(_document, result) {
     delete result.passwordHash;
+    delete result.profilePicturePublicId;
     delete result.__v;
     return result;
   },

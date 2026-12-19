@@ -1,19 +1,12 @@
 import bcrypt from "bcryptjs";
-import { fileTypeFromBuffer } from "file-type";
 import User from "../models/User.js";
 import { validateRegistrationInput } from "../utils/registration-validation.js";
 import { createAuthToken } from "../utils/auth-token.js";
+import { isSupportedProfileImage } from "../utils/profile-image.js";
 import {
   deleteProfilePicture,
   uploadProfilePicture,
 } from "../services/cloudinary.js";
-
-const supportedImageTypes = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/avif",
-]);
 
 async function removeCloudinaryImage(publicId) {
   if (!publicId) return;
@@ -39,8 +32,7 @@ export async function registerUser(request, response, next) {
 
     let profilePicture;
     if (request.file) {
-      const detectedType = await fileTypeFromBuffer(request.file.buffer);
-      if (!detectedType || !supportedImageTypes.has(detectedType.mime)) {
+      if (!(await isSupportedProfileImage(request.file.buffer))) {
         return response.status(400).json({
           error: "Profile picture must be a JPEG, PNG, WebP, or AVIF image.",
         });
@@ -58,6 +50,7 @@ export async function registerUser(request, response, next) {
       email: value.email,
       passwordHash,
       profilePicture,
+      profilePicturePublicId: cloudinaryPublicId || null,
     });
 
     registrationCompleted = true;

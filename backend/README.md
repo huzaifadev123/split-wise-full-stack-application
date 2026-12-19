@@ -52,3 +52,17 @@ belongs to an account.
 The reset OTP is intentionally unavailable when `NODE_ENV=production`; configure
 a real email OTP delivery service before enabling password reset in production.
 Successful reset invalidates existing login tokens.
+
+## User profile
+
+These routes are under `/api/users` and require `Authorization: Bearer <token>`.
+
+- `GET /me` returns the authenticated user's profile.
+- `PATCH /me` updates `fullName` and/or `username` using JSON, or replaces the
+  profile image using multipart form data with a `profilePicture` file field.
+  The image must be JPEG, PNG, WebP, or AVIF and no larger than 5 MB. To remove
+  the current image, send `{ "removeProfilePicture": true }` as JSON or as a
+  multipart text field.
+
+Email changes are not supported. Profile images are stored on Cloudinary; the
+response includes the image's secure URL.

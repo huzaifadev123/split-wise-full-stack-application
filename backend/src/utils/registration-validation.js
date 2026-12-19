@@ -1,4 +1,4 @@
-const usernamePattern = /^[a-z0-9_]{3,30}$/;
+export const usernamePattern = /^[a-z0-9_]{3,30}$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function validateRegistrationInput(input = {}) {
