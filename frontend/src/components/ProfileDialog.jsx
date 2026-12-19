@@ -65,9 +65,6 @@ export default function ProfileDialog({ open, onClose, user, onSave, busy }) {
             <Typography id="profile-dialog-title" variant="h5" fontWeight={800}>
               Your profile
             </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.6 }}>
-              Keep your details ready for the next adventure.
-            </Typography>
           </Box>
           <IconButton
             aria-label="Close dialog"

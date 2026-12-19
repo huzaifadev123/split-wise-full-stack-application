@@ -9,15 +9,11 @@ import {
   DialogContent,
   DialogTitle,
   IconButton,
-  InputAdornment,
   TextField,
   Typography,
 } from "@mui/material";
 import CameraAltRoundedIcon from "@mui/icons-material/CameraAltRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
-import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
-import MailOutlineRoundedIcon from "@mui/icons-material/MailOutlineRounded";
-import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
 
 const supportedImageTypes = [
   "image/jpeg",
@@ -67,16 +63,10 @@ export default function AuthDialog({
   };
 
   const title = {
-    login: "Welcome back",
-    register: "Start your next trip",
+    login: "Sign in",
+    register: "Create account",
     forgot: "Reset your password",
-    reset: "Choose a new password",
-  }[mode];
-  const subtitle = {
-    login: "Sign in to pick up where your group left off.",
-    register: "One account for every shared adventure.",
-    forgot: "Enter the email linked to your account.",
-    reset: "Enter the 6-digit code and your new password.",
+    reset: "Set a new password",
   }[mode];
 
   return (
@@ -92,9 +82,6 @@ export default function AuthDialog({
           <Box>
             <Typography id="auth-dialog-title" variant="h5" fontWeight={800}>
               {title}
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.6 }}>
-              {subtitle}
             </Typography>
           </Box>
           <IconButton
@@ -151,15 +138,6 @@ export default function AuthDialog({
                 required
                 value={values.identifier || ""}
                 onChange={update("identifier")}
-                slotProps={{
-                  input: {
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <PersonOutlineRoundedIcon fontSize="small" />
-                      </InputAdornment>
-                    ),
-                  },
-                }}
               />
             )}
 
@@ -172,15 +150,6 @@ export default function AuthDialog({
                 disabled={mode === "reset" && Boolean(resetEmail)}
                 value={values.email || ""}
                 onChange={update("email")}
-                slotProps={{
-                  input: {
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <MailOutlineRoundedIcon fontSize="small" />
-                      </InputAdornment>
-                    ),
-                  },
-                }}
               />
             )}
 
@@ -224,13 +193,6 @@ export default function AuthDialog({
                 }
                 slotProps={{
                   htmlInput: { minLength: 8, maxLength: 72 },
-                  input: {
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <LockOutlinedIcon fontSize="small" />
-                      </InputAdornment>
-                    ),
-                  },
                 }}
               />
             )}

@@ -4,11 +4,9 @@ import FlightTakeoffRoundedIcon from "@mui/icons-material/FlightTakeoffRounded";
 export default function Brand({ compact = false }) {
   return (
     <Box className={`brand${compact ? " brand--compact" : ""}`}>
-      <Box className="brand__mark">
-        <FlightTakeoffRoundedIcon fontSize="small" />
-      </Box>
+      <FlightTakeoffRoundedIcon className="brand__icon" fontSize="small" />
       <Typography component="span" className="brand__name">
-        trek<span>tally</span>
+        TripSplit
       </Typography>
     </Box>
   );
