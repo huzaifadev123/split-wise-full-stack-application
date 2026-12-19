@@ -6,5 +6,5 @@ export async function connectToDatabase() {
     throw new Error("MONGODB_URI must be set.");
   }
 
-  await mongoose.connect(uri);
+  await mongoose.connect(`${uri}/splitwise`);
 }
