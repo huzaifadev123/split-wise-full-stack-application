@@ -1,8 +1,8 @@
 import bcrypt from "bcryptjs";
 import { fileTypeFromBuffer } from "file-type";
-import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 import { validateRegistrationInput } from "../utils/registration-validation.js";
+import { createAuthToken } from "../utils/auth-token.js";
 import {
   deleteProfilePicture,
   uploadProfilePicture,
@@ -60,16 +60,10 @@ export async function registerUser(request, response, next) {
       profilePicture,
     });
 
-    const token = jwt.sign(
-      { sub: user.id },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" },
-    );
-
     registrationCompleted = true;
     return response.status(201).json({
       message: "Registration successful.",
-      token,
+      token: createAuthToken(user),
       user: {
         id: user.id,
         fullName: user.fullName,
