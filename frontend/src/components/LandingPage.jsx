@@ -1,12 +1,22 @@
-import { Avatar, Box, Button, CircularProgress, Typography } from "@mui/material";
+import {
+  Avatar,
+  Box,
+  Button,
+  CircularProgress,
+  Typography,
+} from "@mui/material";
 import Brand from "./Brand.jsx";
+import TripDashboard from "./TripDashboard.jsx";
 
 export default function LandingPage({
   user,
   loadingSession,
+  trips,
+  tripsLoading,
   onOpenAuth,
   onOpenProfile,
   onLogout,
+  onCreateTrip,
 }) {
   return (
     <Box className="app-shell">
@@ -63,6 +73,11 @@ export default function LandingPage({
             <Button variant="outlined" onClick={onOpenProfile}>
               Edit profile
             </Button>
+            <TripDashboard
+              trips={trips}
+              loading={tripsLoading}
+              onCreateTrip={onCreateTrip}
+            />
           </>
         ) : (
           <>

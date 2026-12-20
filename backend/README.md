@@ -66,3 +66,16 @@ These routes are under `/api/users` and require `Authorization: Bearer <token>`.
 
 Email changes are not supported. Profile images are stored on Cloudinary; the
 response includes the image's secure URL.
+
+## Trips
+
+Trip routes require `Authorization: Bearer <token>`.
+
+- `GET /api/trips` lists trips created by the authenticated user.
+- `POST /api/trips` creates a private trip owned by the authenticated user.
+
+The JSON body accepts `name`, `destination`, `startDate`, `endDate`,
+`description` (optional), `currency` (optional; defaults to `USD`), and
+`budget` (optional positive amount, in the selected currency). Dates use
+`YYYY-MM-DD`; past dates are allowed. Supported currencies are USD, INR, EUR,
+GBP, CAD, and AUD. Member invitations are not part of trip creation.
