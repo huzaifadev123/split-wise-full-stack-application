@@ -27,8 +27,21 @@ export default function CreateTripDialog({
   onClose,
   onSubmit,
   busy,
+  trip = null,
 }) {
-  const [values, setValues] = useState(initialValues);
+  const [values, setValues] = useState(() =>
+    trip
+      ? {
+      name: trip.name,
+      destination: trip.destination,
+      startDate: trip.startDate.slice(0, 10),
+      endDate: trip.endDate.slice(0, 10),
+      description: trip.description || "",
+      currency: trip.currency,
+      budget: trip.budget ?? "",
+        }
+      : initialValues,
+  );
 
   const update = (field) => (event) => {
     setValues((current) => ({ ...current, [field]: event.target.value }));
@@ -51,7 +64,9 @@ export default function CreateTripDialog({
       aria-labelledby="create-trip-title"
     >
       <form onSubmit={submit}>
-        <DialogTitle id="create-trip-title">Create a trip</DialogTitle>
+        <DialogTitle id="create-trip-title">
+          {trip ? "Edit trip" : "Create a trip"}
+        </DialogTitle>
         <DialogContent
           sx={{
             display: "grid",
@@ -136,7 +151,7 @@ export default function CreateTripDialog({
             {busy ? (
               <CircularProgress size={20} color="inherit" />
             ) : (
-              "Create trip"
+              trip ? "Save changes" : "Create trip"
             )}
           </Button>
         </DialogActions>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, Snackbar, ThemeProvider } from "@mui/material";
 import AuthDialog from "./components/AuthDialog.jsx";
 import CreateTripDialog from "./components/CreateTripDialog.jsx";
+import DeleteTripDialog from "./components/DeleteTripDialog.jsx";
 import LandingPage from "./components/LandingPage.jsx";
 import ProfileDialog from "./components/ProfileDialog.jsx";
 import { apiRequest, getErrorMessage, TOKEN_KEY } from "./api/client.js";
@@ -26,6 +27,9 @@ function App() {
  const [profileBusy, setProfileBusy] = useState(false);
  const [createTripOpen, setCreateTripOpen] = useState(false);
  const [createTripBusy, setCreateTripBusy] = useState(false);
+ const [editingTrip, setEditingTrip] = useState(null);
+ const [deletingTrip, setDeletingTrip] = useState(null);
+ const [deleteTripBusy, setDeleteTripBusy] = useState(false);
  const [toast, setToast] = useState({
    open: false,
    message: "",
@@ -204,19 +208,60 @@ function App() {
  const handleCreateTrip = async (tripDetails) => {
    setCreateTripBusy(true);
    try {
-     const result = await apiRequest("/api/trips", {
-       method: "POST",
+     const isEditing = Boolean(editingTrip);
+     const result = await apiRequest(
+       isEditing ? `/api/trips/${editingTrip.id}` : "/api/trips",
+       {
+       method: isEditing ? "PATCH" : "POST",
        token,
        body: JSON.stringify(tripDetails),
-     });
-     setTrips((currentTrips) => [...currentTrips, result.trip]);
+       },
+     );
+     setTrips((currentTrips) =>
+       isEditing
+         ? currentTrips.map((trip) =>
+             trip.id === result.trip.id ? result.trip : trip,
+           )
+         : [...currentTrips, result.trip],
+     );
      setCreateTripOpen(false);
-     notify("Trip created successfully.");
+     setEditingTrip(null);
+     notify(isEditing ? "Trip updated successfully." : "Trip created successfully.");
    } catch (error) {
      notify(getErrorMessage(error), "error");
    } finally {
      setCreateTripBusy(false);
    }
+ };
+
+ const handleDeleteTrip = async () => {
+   if (!deletingTrip) return;
+   setDeleteTripBusy(true);
+   try {
+     await apiRequest(`/api/trips/${deletingTrip.id}`, {
+       method: "DELETE",
+       token,
+     });
+     setTrips((currentTrips) =>
+       currentTrips.filter((trip) => trip.id !== deletingTrip.id),
+     );
+     setDeletingTrip(null);
+     notify("Trip deleted successfully.");
+   } catch (error) {
+     notify(getErrorMessage(error), "error");
+   } finally {
+     setDeleteTripBusy(false);
+   }
+ };
+
+ const openCreateTrip = () => {
+   setEditingTrip(null);
+   setCreateTripOpen(true);
+ };
+
+ const openEditTrip = (trip) => {
+   setEditingTrip(trip);
+   setCreateTripOpen(true);
  };
 
  return (
@@ -229,7 +274,9 @@ function App() {
        onOpenAuth={openAuth}
        onOpenProfile={() => setProfileOpen(true)}
        onLogout={handleLogout}
-       onCreateTrip={() => setCreateTripOpen(true)}
+       onCreateTrip={openCreateTrip}
+       onEditTrip={openEditTrip}
+       onDeleteTrip={setDeletingTrip}
      />
      <AuthDialog
        key={authMode}
@@ -253,12 +300,23 @@ function App() {
      )}
      {createTripOpen && (
        <CreateTripDialog
+         key={editingTrip?.id || "new-trip"}
          open={createTripOpen}
-         onClose={() => setCreateTripOpen(false)}
+         onClose={() => {
+           setCreateTripOpen(false);
+           setEditingTrip(null);
+         }}
          onSubmit={handleCreateTrip}
          busy={createTripBusy}
+         trip={editingTrip}
        />
      )}
+     <DeleteTripDialog
+       trip={deletingTrip}
+       onClose={() => setDeletingTrip(null)}
+       onConfirm={handleDeleteTrip}
+       busy={deleteTripBusy}
+     />
      <Snackbar
        open={toast.open}
        autoHideDuration={5500}

@@ -80,9 +80,13 @@ export function validateCreateTripInput(input = {}) {
       typeof input.budget === "number" || typeof input.budget === "string"
         ? Number(input.budget)
         : Number.NaN;
-    if (!Number.isFinite(budget) || budget <= 0 || budget > 1_000_000_000) {
+    if (
+      !Number.isFinite(budget) ||
+      budget < 0.01 ||
+      budget > 1_000_000_000
+    ) {
       errors.budget =
-        "Budget must be a positive amount no greater than 1 billion.";
+        "Budget must be at least 0.01 and no greater than 1 billion.";
     } else {
       value.budget = budget;
     }

@@ -1,4 +1,5 @@
 import Trip from "../models/Trip.js";
+import mongoose from "mongoose";
 import { validateCreateTripInput } from "../utils/trip-validation.js";
 
 function publicTrip(trip) {
@@ -62,6 +63,58 @@ export async function getMyTrips(request, response, next) {
         updatedAt: trip.updatedAt,
       })),
     });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function updateTrip(request, response, next) {
+  const { value, errors } = validateCreateTripInput(request.body);
+  if (Object.keys(errors).length > 0) {
+    return response.status(400).json({
+      error: "Validation failed.",
+      details: errors,
+    });
+  }
+
+  if (!mongoose.isValidObjectId(request.params.tripId)) {
+    return response.status(404).json({ error: "Trip not found." });
+  }
+
+  try {
+    const trip = await Trip.findOneAndUpdate(
+      { _id: request.params.tripId, createdBy: request.auth.userId },
+      { $set: value },
+      { new: true, runValidators: true },
+    );
+    if (!trip) {
+      return response.status(404).json({ error: "Trip not found." });
+    }
+
+    return response.status(200).json({
+      message: "Trip updated successfully.",
+      trip: publicTrip(trip),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function deleteTrip(request, response, next) {
+  if (!mongoose.isValidObjectId(request.params.tripId)) {
+    return response.status(404).json({ error: "Trip not found." });
+  }
+
+  try {
+    const trip = await Trip.findOneAndDelete({
+      _id: request.params.tripId,
+      createdBy: request.auth.userId,
+    });
+    if (!trip) {
+      return response.status(404).json({ error: "Trip not found." });
+    }
+
+    return response.status(200).json({ message: "Trip deleted successfully." });
   } catch (error) {
     return next(error);
   }

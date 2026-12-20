@@ -73,6 +73,10 @@ Trip routes require `Authorization: Bearer <token>`.
 
 - `GET /api/trips` lists trips created by the authenticated user.
 - `POST /api/trips` creates a private trip owned by the authenticated user.
+- `PATCH /api/trips/:tripId` updates a trip owned by the authenticated user.
+  Send the same complete trip fields accepted by `POST /api/trips`.
+- `DELETE /api/trips/:tripId` permanently deletes a trip owned by the
+  authenticated user. The frontend asks for confirmation first.
 
 The JSON body accepts `name`, `destination`, `startDate`, `endDate`,
 `description` (optional), `currency` (optional; defaults to `USD`), and

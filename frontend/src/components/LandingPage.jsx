@@ -17,6 +17,8 @@ export default function LandingPage({
   onOpenProfile,
   onLogout,
   onCreateTrip,
+  onEditTrip,
+  onDeleteTrip,
 }) {
   return (
     <Box className="app-shell">
@@ -77,6 +79,8 @@ export default function LandingPage({
               trips={trips}
               loading={tripsLoading}
               onCreateTrip={onCreateTrip}
+              onEditTrip={onEditTrip}
+              onDeleteTrip={onDeleteTrip}
             />
           </>
         ) : (

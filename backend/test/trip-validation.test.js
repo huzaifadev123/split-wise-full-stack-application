@@ -40,6 +40,19 @@ test("rejects invalid dates and invalid budgets", () => {
   assert.ok(result.errors.budget);
 });
 
+test("rejects budgets below the minimum accepted by the trip model", () => {
+  const result = validateCreateTripInput({
+    name: "Trip",
+    destination: "Somewhere",
+    startDate: "2026-02-01",
+    endDate: "2026-02-02",
+    currency: "USD",
+    budget: 0.001,
+  });
+
+  assert.ok(result.errors.budget);
+});
+
 test("rejects an end date before the start date", () => {
   const result = validateCreateTripInput({
     name: "Trip",

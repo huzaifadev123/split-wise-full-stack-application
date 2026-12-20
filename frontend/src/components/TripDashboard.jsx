@@ -1,9 +1,11 @@
+import { useMemo, useState } from "react";
 import {
   Box,
   Button,
   CircularProgress,
   Paper,
   Stack,
+  TextField,
   Typography,
 } from "@mui/material";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
@@ -18,7 +20,22 @@ function formatDate(value) {
   );
 }
 
-export default function TripDashboard({ trips, loading, onCreateTrip }) {
+export default function TripDashboard({
+  trips,
+  loading,
+  onCreateTrip,
+  onEditTrip,
+  onDeleteTrip,
+}) {
+  const [search, setSearch] = useState("");
+  const visibleTrips = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return trips;
+    return trips.filter((trip) =>
+      `${trip.name} ${trip.destination}`.toLowerCase().includes(query),
+    );
+  }, [search, trips]);
+
   return (
     <Box className="trip-dashboard">
       <Box className="trip-dashboard__heading">
@@ -39,6 +56,15 @@ export default function TripDashboard({ trips, loading, onCreateTrip }) {
         </Button>
       </Box>
 
+      {trips.length > 0 && (
+        <TextField
+          label="Search trips"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          sx={{ mb: 2 }}
+        />
+      )}
+
       {loading ? (
         <Box className="trip-dashboard__state">
           <CircularProgress size={24} />
@@ -54,9 +80,16 @@ export default function TripDashboard({ trips, loading, onCreateTrip }) {
             Create your first trip
           </Button>
         </Paper>
+      ) : visibleTrips.length === 0 ? (
+        <Paper variant="outlined" className="trip-empty">
+          <Typography>No matching trips</Typography>
+          <Typography variant="body2" color="text.secondary">
+            Try a different trip name or destination.
+          </Typography>
+        </Paper>
       ) : (
         <Stack spacing={1.5}>
-          {trips.map((trip) => (
+          {visibleTrips.map((trip) => (
             <Paper variant="outlined" className="trip-card" key={trip.id}>
               <Box className="trip-card__main">
                 <Typography variant="subtitle1" fontWeight={700}>
@@ -72,22 +105,45 @@ export default function TripDashboard({ trips, loading, onCreateTrip }) {
                     {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
                   </Typography>
                 </Box>
-              </Box>
-              <Box className="trip-card__budget">
-                <Typography variant="caption" color="text.secondary">
-                  {trip.budget === null || trip.budget === undefined
-                    ? "No budget"
-                    : "Budget"}
-                </Typography>
-                {trip.budget !== null && trip.budget !== undefined && (
-                  <Typography fontWeight={700}>
-                    {new Intl.NumberFormat(undefined, {
-                      style: "currency",
-                      currency: trip.currency,
-                      maximumFractionDigits: 2,
-                    }).format(trip.budget)}
+                {trip.description && (
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    className="trip-card__description"
+                  >
+                    {trip.description}
                   </Typography>
                 )}
+              </Box>
+              <Box className="trip-card__side">
+                <Box className="trip-card__budget">
+                  <Typography variant="caption" color="text.secondary">
+                    {trip.budget === null || trip.budget === undefined
+                      ? "No budget"
+                      : "Budget"}
+                  </Typography>
+                  {trip.budget !== null && trip.budget !== undefined && (
+                    <Typography fontWeight={700}>
+                      {new Intl.NumberFormat(undefined, {
+                        style: "currency",
+                        currency: trip.currency,
+                        maximumFractionDigits: 2,
+                      }).format(trip.budget)}
+                    </Typography>
+                  )}
+                </Box>
+                <Box className="trip-card__actions">
+                  <Button size="small" onClick={() => onEditTrip(trip)}>
+                    Edit
+                  </Button>
+                  <Button
+                    size="small"
+                    color="error"
+                    onClick={() => onDeleteTrip(trip)}
+                  >
+                    Delete
+                  </Button>
+                </Box>
               </Box>
             </Paper>
           ))}
