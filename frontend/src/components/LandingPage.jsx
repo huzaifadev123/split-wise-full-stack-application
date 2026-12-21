@@ -1,4 +1,5 @@
 import {
+  Alert,
   Avatar,
   Box,
   Button,
@@ -7,6 +8,7 @@ import {
 } from "@mui/material";
 import Brand from "./Brand.jsx";
 import TripDashboard from "./TripDashboard.jsx";
+import TripInvitations from "./TripInvitations.jsx";
 
 export default function LandingPage({
   user,
@@ -19,6 +21,12 @@ export default function LandingPage({
   onCreateTrip,
   onEditTrip,
   onDeleteTrip,
+  invitations,
+  rejectionNotifications,
+  onDismissRejectionNotification,
+  invitationBusyId,
+  onRespondToInvitation,
+  onManageMembers,
 }) {
   return (
     <Box className="app-shell">
@@ -75,12 +83,33 @@ export default function LandingPage({
             <Button variant="outlined" onClick={onOpenProfile}>
               Edit profile
             </Button>
+            {rejectionNotifications.length > 0 && (
+              <Box sx={{ display: "grid", gap: 1, width: "100%" }}>
+                {rejectionNotifications.map((notification) => (
+                  <Alert
+                    key={notification.id}
+                    severity="info"
+                    onClose={() =>
+                      onDismissRejectionNotification(notification.id)
+                    }
+                  >
+                    {notification.message}
+                  </Alert>
+                ))}
+              </Box>
+            )}
+            <TripInvitations
+              invitations={invitations}
+              busyInvitationId={invitationBusyId}
+              onRespond={onRespondToInvitation}
+            />
             <TripDashboard
               trips={trips}
               loading={tripsLoading}
               onCreateTrip={onCreateTrip}
               onEditTrip={onEditTrip}
               onDeleteTrip={onDeleteTrip}
+              onManageMembers={onManageMembers}
             />
           </>
         ) : (

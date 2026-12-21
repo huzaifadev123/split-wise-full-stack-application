@@ -11,6 +11,7 @@ import {
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
+import GroupOutlinedIcon from "@mui/icons-material/GroupOutlined";
 
 function formatDate(value) {
   const datePart = value.slice(0, 10).split("-").map(Number);
@@ -26,6 +27,7 @@ export default function TripDashboard({
   onCreateTrip,
   onEditTrip,
   onDeleteTrip,
+  onManageMembers,
 }) {
   const [search, setSearch] = useState("");
   const visibleTrips = useMemo(() => {
@@ -44,7 +46,7 @@ export default function TripDashboard({
             Your trips
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Trips you have created.
+            Trips you own or have joined.
           </Typography>
         </Box>
         <Button
@@ -116,6 +118,11 @@ export default function TripDashboard({
                 )}
               </Box>
               <Box className="trip-card__side">
+                <Typography variant="caption" color="text.secondary">
+                  {trip.members?.length || 1}{" "}
+                  {(trip.members?.length || 1) === 1 ? "member" : "members"} ·{" "}
+                  {trip.currentUserRole}
+                </Typography>
                 <Box className="trip-card__budget">
                   <Typography variant="caption" color="text.secondary">
                     {trip.budget === null || trip.budget === undefined
@@ -133,16 +140,30 @@ export default function TripDashboard({
                   )}
                 </Box>
                 <Box className="trip-card__actions">
-                  <Button size="small" onClick={() => onEditTrip(trip)}>
-                    Edit
-                  </Button>
-                  <Button
-                    size="small"
-                    color="error"
-                    onClick={() => onDeleteTrip(trip)}
-                  >
-                    Delete
-                  </Button>
+                  {onManageMembers &&
+                    ["owner", "manager"].includes(trip.currentUserRole) && (
+                    <Button
+                      size="small"
+                      startIcon={<GroupOutlinedIcon />}
+                      onClick={() => onManageMembers(trip)}
+                    >
+                      Members
+                    </Button>
+                  )}
+                  {["owner", "manager"].includes(trip.currentUserRole) && (
+                    <Button size="small" onClick={() => onEditTrip(trip)}>
+                      Edit
+                    </Button>
+                  )}
+                  {trip.currentUserRole === "owner" && (
+                    <Button
+                      size="small"
+                      color="error"
+                      onClick={() => onDeleteTrip(trip)}
+                    >
+                      Delete
+                    </Button>
+                  )}
                 </Box>
               </Box>
             </Paper>

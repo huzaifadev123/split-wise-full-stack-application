@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Snackbar, ThemeProvider } from "@mui/material";
 import AuthDialog from "./components/AuthDialog.jsx";
 import CreateTripDialog from "./components/CreateTripDialog.jsx";
 import DeleteTripDialog from "./components/DeleteTripDialog.jsx";
 import LandingPage from "./components/LandingPage.jsx";
 import ProfileDialog from "./components/ProfileDialog.jsx";
+import TripMembersDialog from "./components/TripMembersDialog.jsx";
 import { apiRequest, getErrorMessage, TOKEN_KEY } from "./api/client.js";
 import theme from "./theme.js";
 import "./App.css";
@@ -18,7 +19,10 @@ function App() {
    Boolean(sessionStorage.getItem(TOKEN_KEY)),
  );
  const [trips, setTrips] = useState([]);
+ const [invitations, setInvitations] = useState([]);
+ const [rejectionNotifications, setRejectionNotifications] = useState([]);
  const [tripsLoading, setTripsLoading] = useState(false);
+ const [invitationBusyId, setInvitationBusyId] = useState("");
  const [authOpen, setAuthOpen] = useState(false);
  const [authMode, setAuthMode] = useState("login");
  const [resetEmail, setResetEmail] = useState("");
@@ -30,6 +34,11 @@ function App() {
  const [editingTrip, setEditingTrip] = useState(null);
  const [deletingTrip, setDeletingTrip] = useState(null);
  const [deleteTripBusy, setDeleteTripBusy] = useState(false);
+ const [managingTripId, setManagingTripId] = useState("");
+ const [memberData, setMemberData] = useState(null);
+ const [membersLoading, setMembersLoading] = useState(false);
+ const [membersBusy, setMembersBusy] = useState(false);
+ const notificationPollingFailed = useRef(false);
  const [toast, setToast] = useState({
    open: false,
    message: "",
@@ -42,19 +51,50 @@ function App() {
    [],
  );
 
+ const loadTripNotifications = useCallback(
+   async (sessionToken) => {
+     try {
+       const result = await apiRequest("/api/trips/notifications", {
+         token: sessionToken,
+       });
+       notificationPollingFailed.current = false;
+       setRejectionNotifications((current) => {
+         const existingIds = new Set(current.map((notification) => notification.id));
+         return [
+           ...current,
+           ...result.notifications.filter(
+             (notification) => !existingIds.has(notification.id),
+           ),
+         ];
+       });
+     } catch (error) {
+       if (!notificationPollingFailed.current) {
+         notify(getErrorMessage(error), "error");
+       }
+       notificationPollingFailed.current = true;
+     }
+   },
+   [notify],
+ );
+
  const loadTrips = useCallback(
    async (sessionToken) => {
      setTripsLoading(true);
      try {
-       const result = await apiRequest("/api/trips", { token: sessionToken });
-       setTrips(result.trips);
+       const [tripsResult, invitationsResult] = await Promise.all([
+         apiRequest("/api/trips", { token: sessionToken }),
+         apiRequest("/api/trips/invitations", { token: sessionToken }),
+       ]);
+       setTrips(tripsResult.trips);
+       setInvitations(invitationsResult.invitations);
+       await loadTripNotifications(sessionToken);
      } catch (error) {
        notify(getErrorMessage(error), "error");
      } finally {
        setTripsLoading(false);
      }
    },
-   [notify],
+   [loadTripNotifications, notify],
  );
 
  useEffect(() => {
@@ -88,6 +128,15 @@ function App() {
      active = false;
    };
  }, [loadTrips, notify]);
+
+ useEffect(() => {
+   if (!token) return undefined;
+
+   const intervalId = window.setInterval(() => {
+     void loadTripNotifications(token);
+   }, 15000);
+   return () => window.clearInterval(intervalId);
+ }, [loadTripNotifications, token]);
 
  const openAuth = (mode) => {
    setAuthMode(mode);
@@ -173,6 +222,105 @@ function App() {
      setToken("");
      setUser(null);
      setTrips([]);
+     setInvitations([]);
+     setRejectionNotifications([]);
+     setManagingTripId("");
+     setMemberData(null);
+   }
+ };
+
+ const handleInvitationResponse = async (invitationId, decision) => {
+   setInvitationBusyId(invitationId);
+   try {
+     await apiRequest(`/api/trips/invitations/${invitationId}/respond`, {
+       method: "POST",
+       token,
+       body: JSON.stringify({ decision }),
+     });
+     notify(
+       decision === "accept" ? "Invitation accepted." : "Invitation rejected.",
+     );
+     await loadTrips(token);
+   } catch (error) {
+     notify(getErrorMessage(error), "error");
+   } finally {
+     setInvitationBusyId("");
+   }
+ };
+
+ const loadTripMembers = async (tripId) => {
+   setMembersLoading(true);
+   try {
+     const result = await apiRequest(`/api/trips/${tripId}/members`, { token });
+     setMemberData({ tripId, ...result });
+   } catch (error) {
+     notify(getErrorMessage(error), "error");
+     setManagingTripId("");
+   } finally {
+     setMembersLoading(false);
+   }
+ };
+
+ const openMemberManager = (trip) => {
+   setManagingTripId(trip.id);
+   setMemberData(null);
+   void loadTripMembers(trip.id);
+ };
+
+ const handleInviteMember = async (email) => {
+   if (!managingTripId) return false;
+   setMembersBusy(true);
+   try {
+     await apiRequest(`/api/trips/${managingTripId}/invitations`, {
+       method: "POST",
+       token,
+       body: JSON.stringify({ email }),
+     });
+     await loadTripMembers(managingTripId);
+     notify("Invitation sent.");
+     return true;
+   } catch (error) {
+     notify(getErrorMessage(error), "error");
+     return false;
+   } finally {
+     setMembersBusy(false);
+   }
+ };
+
+ const handleMemberRoleChange = async (userId, role) => {
+   if (!managingTripId) return;
+   setMembersBusy(true);
+   try {
+     await apiRequest(`/api/trips/${managingTripId}/members/${userId}`, {
+       method: "PATCH",
+       token,
+       body: JSON.stringify({ role }),
+     });
+     await loadTripMembers(managingTripId);
+     await loadTrips(token);
+     notify("Member role updated.");
+   } catch (error) {
+     notify(getErrorMessage(error), "error");
+   } finally {
+     setMembersBusy(false);
+   }
+ };
+
+ const handleRemoveMember = async (userId) => {
+   if (!managingTripId) return;
+   setMembersBusy(true);
+   try {
+     await apiRequest(`/api/trips/${managingTripId}/members/${userId}`, {
+       method: "DELETE",
+       token,
+     });
+     await loadTripMembers(managingTripId);
+     await loadTrips(token);
+     notify("Member removed from trip.");
+   } catch (error) {
+     notify(getErrorMessage(error), "error");
+   } finally {
+     setMembersBusy(false);
    }
  };
 
@@ -277,6 +425,16 @@ function App() {
        onCreateTrip={openCreateTrip}
        onEditTrip={openEditTrip}
        onDeleteTrip={setDeletingTrip}
+       invitations={invitations}
+       rejectionNotifications={rejectionNotifications}
+       onDismissRejectionNotification={(notificationId) =>
+         setRejectionNotifications((current) =>
+           current.filter((notification) => notification.id !== notificationId),
+         )
+       }
+       invitationBusyId={invitationBusyId}
+       onRespondToInvitation={handleInvitationResponse}
+       onManageMembers={openMemberManager}
      />
      <AuthDialog
        key={authMode}
@@ -316,6 +474,25 @@ function App() {
        onClose={() => setDeletingTrip(null)}
        onConfirm={handleDeleteTrip}
        busy={deleteTripBusy}
+     />
+     <TripMembersDialog
+       open={Boolean(managingTripId)}
+       trip={trips.find((trip) => trip.id === managingTripId)}
+       members={
+         memberData?.tripId === managingTripId ? memberData.members : []
+       }
+       invitations={
+         memberData?.tripId === managingTripId ? memberData.invitations : []
+       }
+       loading={membersLoading}
+       busy={membersBusy}
+       onClose={() => {
+         setManagingTripId("");
+         setMemberData(null);
+       }}
+       onInvite={handleInviteMember}
+       onRoleChange={handleMemberRoleChange}
+       onRemove={handleRemoveMember}
      />
      <Snackbar
        open={toast.open}

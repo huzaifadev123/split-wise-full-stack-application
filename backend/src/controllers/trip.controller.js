@@ -2,7 +2,37 @@ import Trip from "../models/Trip.js";
 import mongoose from "mongoose";
 import { validateCreateTripInput } from "../utils/trip-validation.js";
 
-function publicTrip(trip) {
+function referenceId(reference) {
+  if (!reference) return "";
+  if (reference._id) return reference._id.toString();
+  if (typeof reference.id === "string") return reference.id;
+  return reference.toString();
+}
+
+function publicTrip(trip, userId) {
+  const createdBy = referenceId(trip.createdBy);
+  const members = (trip.members || []).map((member) => {
+    const user = member.userId;
+    return {
+      userId: referenceId(user),
+      fullName: user?.fullName || "",
+      username: user?.username || "",
+      profilePicture: user?.profilePicture || null,
+      role: member.role,
+    };
+  });
+
+  if (!members.some((member) => member.userId === createdBy)) {
+    const owner = trip.createdBy;
+    members.unshift({
+      userId: createdBy,
+      fullName: owner?.fullName || "",
+      username: owner?.username || "",
+      profilePicture: owner?.profilePicture || null,
+      role: "owner",
+    });
+  }
+
   return {
     id: trip.id,
     name: trip.name,
@@ -12,7 +42,12 @@ function publicTrip(trip) {
     description: trip.description,
     currency: trip.currency,
     budget: trip.budget,
-    createdBy: trip.createdBy,
+    createdBy,
+    members,
+    currentUserRole:
+      createdBy === userId
+        ? "owner"
+        : members.find((member) => member.userId === userId)?.role || null,
     createdAt: trip.createdAt,
     updatedAt: trip.updatedAt,
   };
@@ -31,11 +66,12 @@ export async function createTrip(request, response, next) {
     const trip = await Trip.create({
       ...value,
       createdBy: request.auth.userId,
+      members: [{ userId: request.auth.userId, role: "owner" }],
     });
 
     return response.status(201).json({
       message: "Trip created successfully.",
-      trip: publicTrip(trip),
+      trip: publicTrip(trip, request.auth.userId),
     });
   } catch (error) {
     return next(error);
@@ -44,23 +80,21 @@ export async function createTrip(request, response, next) {
 
 export async function getMyTrips(request, response, next) {
   try {
-    const trips = await Trip.find({ createdBy: request.auth.userId })
+    const trips = await Trip.find({
+      $or: [
+        { createdBy: request.auth.userId },
+        { "members.userId": request.auth.userId },
+      ],
+    })
       .sort({ startDate: 1, createdAt: -1 })
+      .populate("members.userId", "fullName username profilePicture")
+      .populate("createdBy", "fullName username profilePicture")
       .lean();
 
     return response.status(200).json({
       trips: trips.map((trip) => ({
+        ...publicTrip(trip, request.auth.userId),
         id: trip._id.toString(),
-        name: trip.name,
-        destination: trip.destination,
-        startDate: trip.startDate,
-        endDate: trip.endDate,
-        description: trip.description,
-        currency: trip.currency,
-        budget: trip.budget,
-        createdBy: trip.createdBy.toString(),
-        createdAt: trip.createdAt,
-        updatedAt: trip.updatedAt,
       })),
     });
   } catch (error) {
@@ -83,7 +117,20 @@ export async function updateTrip(request, response, next) {
 
   try {
     const trip = await Trip.findOneAndUpdate(
-      { _id: request.params.tripId, createdBy: request.auth.userId },
+      {
+        _id: request.params.tripId,
+        $or: [
+          { createdBy: request.auth.userId },
+          {
+            members: {
+              $elemMatch: {
+                userId: request.auth.userId,
+                role: { $in: ["owner", "manager"] },
+              },
+            },
+          },
+        ],
+      },
       { $set: value },
       { new: true, runValidators: true },
     );
@@ -93,7 +140,7 @@ export async function updateTrip(request, response, next) {
 
     return response.status(200).json({
       message: "Trip updated successfully.",
-      trip: publicTrip(trip),
+      trip: publicTrip(trip, request.auth.userId),
     });
   } catch (error) {
     return next(error);

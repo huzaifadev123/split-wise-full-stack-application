@@ -62,12 +62,15 @@ test("creates a trip with the authenticated user as its owner", async () => {
 
   assert.equal(response.statusCode, 201);
   assert.equal(createdTrip.createdBy, "owner-123");
+  assert.deepEqual(createdTrip.members, [
+    { userId: "owner-123", role: "owner" },
+  ]);
   assert.equal(response.body.trip.createdBy, "owner-123");
   assert.equal(response.body.trip.name, "Japan");
   assert.equal(response.body.trip.budget, null);
 });
 
-test("lists only trips owned by the authenticated user", async () => {
+test("lists trips owned by or shared with the authenticated user", async () => {
   const originalFind = Trip.find;
   let query;
   Trip.find = (value) => {
@@ -76,6 +79,9 @@ test("lists only trips owned by the authenticated user", async () => {
       sort(sortOrder) {
         assert.deepEqual(sortOrder, { startDate: 1, createdAt: -1 });
         return {
+          populate() {
+            return this;
+          },
           lean: async () => [
             {
               _id: { toString: () => "trip-123" },
@@ -87,6 +93,7 @@ test("lists only trips owned by the authenticated user", async () => {
               currency: "USD",
               budget: null,
               createdBy: { toString: () => "owner-123" },
+              members: [{ userId: "owner-123", role: "owner" }],
               createdAt: new Date("2026-01-01T00:00:00.000Z"),
               updatedAt: new Date("2026-01-01T00:00:00.000Z"),
             },
@@ -109,7 +116,12 @@ test("lists only trips owned by the authenticated user", async () => {
     Trip.find = originalFind;
   }
 
-  assert.deepEqual(query, { createdBy: "owner-123" });
+  assert.deepEqual(query, {
+    $or: [
+      { createdBy: "owner-123" },
+      { "members.userId": "owner-123" },
+    ],
+  });
   assert.equal(response.statusCode, 200);
   assert.equal(response.body.trips[0].id, "trip-123");
   assert.equal(response.body.trips[0].createdBy, "owner-123");
@@ -157,7 +169,20 @@ test("updates a valid owned trip and scopes update by creator", async () => {
     Trip.findOneAndUpdate = originalFindOneAndUpdate;
   }
 
-  assert.deepEqual(filter, { _id: id, createdBy: "owner-123" });
+  assert.deepEqual(filter, {
+    _id: id,
+    $or: [
+      { createdBy: "owner-123" },
+      {
+        members: {
+          $elemMatch: {
+            userId: "owner-123",
+            role: { $in: ["owner", "manager"] },
+          },
+        },
+      },
+    ],
+  });
   assert.equal(response.statusCode, 200);
   assert.equal(response.body.trip.name, "Updated trip");
 });
