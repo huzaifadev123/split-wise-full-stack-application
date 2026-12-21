@@ -1,6 +1,7 @@
 import { fileTypeFromBuffer } from "file-type";
+import { z } from "zod";
 
-const supportedImageTypes = new Set([
+const supportedImageTypeSchema = z.enum([
   "image/jpeg",
   "image/png",
   "image/webp",
@@ -9,5 +10,5 @@ const supportedImageTypes = new Set([
 
 export async function isSupportedProfileImage(buffer) {
   const detectedType = await fileTypeFromBuffer(buffer);
-  return Boolean(detectedType && supportedImageTypes.has(detectedType.mime));
+  return Boolean(detectedType && supportedImageTypeSchema.safeParse(detectedType.mime).success);
 }

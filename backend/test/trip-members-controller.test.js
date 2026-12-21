@@ -72,6 +72,26 @@ test("owner can invite an existing account by normalized email", async () => {
   assert.equal(trip.invitations[0].status, "pending");
 });
 
+test("invite endpoint validates email with Zod before querying users", async () => {
+  const response = createResponse();
+
+  await inviteTripMember(
+    {
+      params: { tripId: id() },
+      auth: { userId: id() },
+      body: { email: "not-an-email" },
+    },
+    response,
+    (error) => {
+      throw error;
+    },
+  );
+
+  assert.equal(response.statusCode, 400);
+  assert.equal(response.body.error, "Validation failed.");
+  assert.equal(response.body.details.email, "Enter a valid email address.");
+});
+
 test("only the invited account can accept an invitation", async () => {
   const ownerId = id();
   const inviteeId = id();
@@ -363,4 +383,27 @@ test("a manager cannot assign member roles", async () => {
 
   assert.equal(response.statusCode, 403);
   assert.equal(trip.members[2].role, "member");
+});
+
+test("member role endpoint validates role values before database access", async () => {
+  const response = createResponse();
+
+  await updateTripMemberRole(
+    {
+      params: { tripId: id(), userId: id() },
+      auth: { userId: id() },
+      body: { role: "admin" },
+    },
+    response,
+    (error) => {
+      throw error;
+    },
+  );
+
+  assert.equal(response.statusCode, 400);
+  assert.equal(response.body.error, "Validation failed.");
+  assert.equal(
+    response.body.details.role,
+    "Role must be manager, treasurer, or member.",
+  );
 });

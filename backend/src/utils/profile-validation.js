@@ -1,62 +1,59 @@
-import { usernamePattern } from "./registration-validation.js";
+import { z } from "zod";
+import { usernameSchema } from "./common-validation.js";
+import { parseWithSchema } from "./zod-validation.js";
+
+const removePictureSchema = z.preprocess(
+  (value) =>
+    value === "true" ? true : value === "false" ? false : value,
+  z.boolean({
+    error: "Use true or false to remove the profile picture.",
+  }),
+);
+
+function createProfileUpdateSchema(hasFile) {
+  return z
+    .strictObject({
+      fullName: z
+        .string({ error: "Enter a full name of up to 100 characters." })
+        .trim()
+        .min(1, { error: "Enter a full name of up to 100 characters." })
+        .max(100, { error: "Enter a full name of up to 100 characters." })
+        .optional(),
+      username: usernameSchema.optional(),
+      removeProfilePicture: removePictureSchema.optional(),
+    })
+    .superRefine((value, context) => {
+      if (hasFile && value.removeProfilePicture) {
+        context.addIssue({
+          code: "custom",
+          path: ["removeProfilePicture"],
+          message: "Upload a profile picture or remove the current one, not both.",
+        });
+      }
+
+      if (
+        !hasFile &&
+        !value.removeProfilePicture &&
+        value.fullName === undefined &&
+        value.username === undefined
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["body"],
+          message: "Provide at least one profile field to update.",
+        });
+      }
+    });
+}
 
 export function validateProfileUpdateInput(input = {}, hasFile = false) {
-  const errors = {};
-  const value = {};
-
-  if (!input || typeof input !== "object" || Array.isArray(input)) {
-    return {
-      value,
-      errors: { body: "Profile update must be an object." },
-    };
-  }
-
-  for (const key of Object.keys(input)) {
-    if (!["fullName", "username", "removeProfilePicture"].includes(key)) {
-      errors[key] = "This profile field cannot be changed here.";
-    }
-  }
-
-  if (Object.hasOwn(input, "fullName")) {
-    const fullName =
-      typeof input.fullName === "string" ? input.fullName.trim() : "";
-    if (!fullName || fullName.length > 100) {
-      errors.fullName = "Enter a full name of up to 100 characters.";
-    } else {
-      value.fullName = fullName;
-    }
-  }
-
-  if (Object.hasOwn(input, "username")) {
-    const username =
-      typeof input.username === "string"
-        ? input.username.trim().toLowerCase()
-        : "";
-    if (!usernamePattern.test(username)) {
-      errors.username =
-        "Username must be 3-30 characters and contain only letters, numbers, or underscores.";
-    } else {
-      value.username = username;
-    }
-  }
-
-  let removeProfilePicture = false;
-  if (Object.hasOwn(input, "removeProfilePicture")) {
-    const removeValue = input.removeProfilePicture;
-    if (removeValue === true || removeValue === "true") {
-      removeProfilePicture = true;
-    } else if (removeValue !== false && removeValue !== "false") {
-      errors.removeProfilePicture = "Use true or false to remove the profile picture.";
-    }
-  }
-
-  if (hasFile && removeProfilePicture) {
-    errors.removeProfilePicture =
-      "Upload a profile picture or remove the current one, not both.";
-  }
-  if (!hasFile && !removeProfilePicture && Object.keys(value).length === 0) {
-    errors.body = "Provide at least one profile field to update.";
-  }
+  const { value, errors } = parseWithSchema(
+    createProfileUpdateSchema(hasFile),
+    input,
+    { unknownKeyMessage: "This profile field cannot be changed here." },
+  );
+  const removeProfilePicture = value.removeProfilePicture === true;
+  delete value.removeProfilePicture;
 
   return { value, errors, removeProfilePicture };
 }

@@ -1,9 +1,23 @@
-import mongoose from "mongoose";
+import { z } from "zod";
 import Trip from "../models/Trip.js";
 import User from "../models/User.js";
+import { emailSchema } from "../utils/common-validation.js";
+import { objectIdSchema, parseWithSchema } from "../utils/zod-validation.js";
+import { tripIdSchema } from "../utils/trip-validation.js";
 
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const assignableRoles = new Set(["manager", "treasurer", "member"]);
+const inviteBodySchema = z.object({
+  email: emailSchema,
+});
+const invitationResponseBodySchema = z.object({
+  decision: z.enum(["accept", "reject"], {
+    error: "Choose whether to accept or reject the invitation.",
+  }),
+});
+const memberRoleBodySchema = z.object({
+  role: z.enum(["manager", "treasurer", "member"], {
+    error: "Role must be manager, treasurer, or member.",
+  }),
+});
 
 function referenceId(reference) {
   if (!reference) return "";
@@ -31,12 +45,8 @@ function memberDetails(member) {
   };
 }
 
-function validId(value) {
-  return mongoose.isValidObjectId(value);
-}
-
 async function findManageableTrip(tripId, userId) {
-  if (!validId(tripId)) return { error: "not-found" };
+  if (!tripIdSchema.safeParse(tripId).success) return { error: "not-found" };
   const trip = await Trip.findById(tripId);
   if (!trip) return { error: "not-found" };
   const role = roleFor(trip, userId);
@@ -189,16 +199,14 @@ export async function getTripMembers(request, response, next) {
 }
 
 export async function inviteTripMember(request, response, next) {
-  const email =
-    typeof request.body?.email === "string"
-      ? request.body.email.trim().toLowerCase()
-      : "";
-  if (email.length > 254 || !emailPattern.test(email)) {
+  const { value, errors } = parseWithSchema(inviteBodySchema, request.body);
+  if (Object.keys(errors).length > 0) {
     return response.status(400).json({
-      error: "Enter a valid email address.",
-      details: { email: "Enter a valid email address." },
+      error: "Validation failed.",
+      details: errors,
     });
   }
+  const { email } = value;
 
   try {
     const result = await findManageableTrip(
@@ -263,15 +271,20 @@ export async function inviteTripMember(request, response, next) {
 
 export async function respondToInvitation(request, response, next) {
   const { invitationId } = request.params;
-  const decision = request.body?.decision;
-  if (!validId(invitationId)) {
+  if (!objectIdSchema.safeParse(invitationId).success) {
     return response.status(404).json({ error: "Invitation not found." });
   }
-  if (decision !== "accept" && decision !== "reject") {
+  const { value, errors } = parseWithSchema(
+    invitationResponseBodySchema,
+    request.body,
+  );
+  if (Object.keys(errors).length > 0) {
     return response.status(400).json({
-      error: "Choose whether to accept or reject the invitation.",
+      error: "Validation failed.",
+      details: errors,
     });
   }
+  const { decision } = value;
 
   try {
     const trip = await Trip.findOne({
@@ -335,20 +348,22 @@ export async function respondToInvitation(request, response, next) {
 
 export async function updateTripMemberRole(request, response, next) {
   const { tripId, userId } = request.params;
-  const role = request.body?.role;
-  if (!validId(userId)) {
+  if (!tripIdSchema.safeParse(tripId).success) {
+    return response.status(404).json({ error: "Trip not found." });
+  }
+  if (!objectIdSchema.safeParse(userId).success) {
     return response.status(404).json({ error: "Trip member not found." });
   }
-  if (!assignableRoles.has(role)) {
+  const { value, errors } = parseWithSchema(memberRoleBodySchema, request.body);
+  if (Object.keys(errors).length > 0) {
     return response.status(400).json({
-      error: "Role must be manager, treasurer, or member.",
+      error: "Validation failed.",
+      details: errors,
     });
   }
+  const { role } = value;
 
   try {
-    if (!validId(tripId)) {
-      return response.status(404).json({ error: "Trip not found." });
-    }
     const trip = await Trip.findById(tripId);
     if (!trip) return response.status(404).json({ error: "Trip not found." });
     if (roleFor(trip, request.auth.userId) !== "owner") {
@@ -376,7 +391,10 @@ export async function updateTripMemberRole(request, response, next) {
 
 export async function removeTripMember(request, response, next) {
   const { tripId, userId } = request.params;
-  if (!validId(userId)) {
+  if (!tripIdSchema.safeParse(tripId).success) {
+    return response.status(404).json({ error: "Trip not found." });
+  }
+  if (!objectIdSchema.safeParse(userId).success) {
     return response.status(404).json({ error: "Trip member not found." });
   }
 

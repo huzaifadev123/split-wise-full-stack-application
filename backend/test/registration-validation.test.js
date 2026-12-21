@@ -55,7 +55,14 @@ test("requires a password instead of accepting a password hash field", () => {
   });
 
   assert.ok(result.errors.password);
-  assert.equal(result.value.password, "");
+  assert.deepEqual(result.value, {});
+});
+
+test("reports a Zod object validation error for malformed registration bodies", () => {
+  const result = validateRegistrationInput([]);
+
+  assert.deepEqual(result.value, {});
+  assert.ok(result.errors.body);
 });
 
 test("registration endpoint rejects invalid input before database access", async (context) => {

@@ -1,6 +1,8 @@
 import Trip from "../models/Trip.js";
-import mongoose from "mongoose";
-import { validateCreateTripInput } from "../utils/trip-validation.js";
+import {
+  tripIdSchema,
+  validateCreateTripInput,
+} from "../utils/trip-validation.js";
 
 function referenceId(reference) {
   if (!reference) return "";
@@ -111,7 +113,7 @@ export async function updateTrip(request, response, next) {
     });
   }
 
-  if (!mongoose.isValidObjectId(request.params.tripId)) {
+  if (!tripIdSchema.safeParse(request.params.tripId).success) {
     return response.status(404).json({ error: "Trip not found." });
   }
 
@@ -148,7 +150,7 @@ export async function updateTrip(request, response, next) {
 }
 
 export async function deleteTrip(request, response, next) {
-  if (!mongoose.isValidObjectId(request.params.tripId)) {
+  if (!tripIdSchema.safeParse(request.params.tripId).success) {
     return response.status(404).json({ error: "Trip not found." });
   }
 

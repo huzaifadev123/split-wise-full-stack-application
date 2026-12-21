@@ -1,10 +1,14 @@
 import mongoose from "mongoose";
+import { z } from "zod";
 
 export async function connectToDatabase() {
-  const uri = process.env.MONGODB_URI;
-  if (!uri) {
-    throw new Error("MONGODB_URI must be set.");
+  const parsedUri = z
+    .string({ error: "MONGODB_URI must be set." })
+    .min(1, { error: "MONGODB_URI must be set." })
+    .safeParse(process.env.MONGODB_URI);
+  if (!parsedUri.success) {
+    throw new Error(parsedUri.error.issues[0]?.message || "Invalid MongoDB URI.");
   }
 
-  await mongoose.connect(`${uri}/splitwise`);
+  await mongoose.connect(`${parsedUri.data}/splitwise`);
 }

@@ -2,6 +2,10 @@
 
 The backend runs on port `5000` by default. Configure `MONGODB_URI` and a
 `JWT_SECRET` of at least 32 bytes before starting it with `npm start`.
+Request payloads, route identifiers, authentication claims, and configuration
+values are validated with Zod. Invalid request fields return a `400` response
+with a `details` map; Mongoose schema constraints remain as persistence-level
+integrity safeguards.
 
 All routes below are under `/api/auth`.
 

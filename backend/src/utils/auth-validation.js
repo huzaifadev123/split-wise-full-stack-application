@@ -1,57 +1,62 @@
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const usernamePattern = /^[a-z0-9_]{3,30}$/;
+import { z } from "zod";
+import { emailSchema, usernameSchema } from "./common-validation.js";
+import { parseWithSchema } from "./zod-validation.js";
+
+const passwordSchema = z
+  .string({ error: "Enter a valid password." })
+  .min(1, { error: "Enter a valid password." })
+  .refine((value) => Buffer.byteLength(value, "utf8") <= 72, {
+    error: "Enter a valid password.",
+  });
+
+export const loginSchema = z.object({
+  identifier: z
+    .string({ error: "Enter a valid email address or username." })
+    .trim()
+    .toLowerCase()
+    .superRefine((identifier, context) => {
+      const schema = identifier.includes("@") ? emailSchema : usernameSchema;
+      if (!schema.safeParse(identifier).success) {
+        context.addIssue({
+          code: "custom",
+          message: "Enter a valid email address or username.",
+        });
+      }
+    }),
+  password: passwordSchema,
+});
+
+export const forgotPasswordSchema = z.object({ email: emailSchema });
+
+const resetPasswordSchema = z.object({
+  email: emailSchema,
+  otp: z
+    .string({ error: "OTP must be a 6-digit code." })
+    .trim()
+    .regex(/^\d{6}$/, { error: "OTP must be a 6-digit code." }),
+  newPassword: z
+    .string({
+      error:
+        "Password must be at least 8 characters and no more than 72 bytes.",
+    })
+    .refine((value) => Array.from(value).length >= 8, {
+      error:
+        "Password must be at least 8 characters and no more than 72 bytes.",
+    })
+    .refine((value) => Buffer.byteLength(value, "utf8") <= 72, {
+      error:
+        "Password must be at least 8 characters and no more than 72 bytes.",
+    }),
+});
 
 export function validateLoginInput(input = {}) {
-  const errors = {};
-  const identifier =
-    typeof input.identifier === "string"
-      ? input.identifier.trim().toLowerCase()
-      : "";
-  const password = typeof input.password === "string" ? input.password : "";
-
-  if (
-    !identifier ||
-    (identifier.includes("@")
-      ? identifier.length > 254 || !emailPattern.test(identifier)
-      : !usernamePattern.test(identifier))
-  ) {
-    errors.identifier = "Enter a valid email address or username.";
-  }
-  if (!password || Buffer.byteLength(password, "utf8") > 72) {
-    errors.password = "Enter a valid password.";
-  }
-
-  return { value: { identifier, password }, errors };
+  return parseWithSchema(loginSchema, input);
 }
 
 export function validateForgotPasswordInput(input = {}) {
-  const email =
-    typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
-  return {
-    value: { email },
-    errors: emailPattern.test(email) ? {} : { email: "Enter a valid email address." },
-  };
+  return parseWithSchema(forgotPasswordSchema, input);
 }
 
 export function validateResetPasswordInput(input = {}) {
-  const { value: forgotValue, errors } = validateForgotPasswordInput(input);
-  const otp = typeof input.otp === "string" ? input.otp.trim() : "";
-  const newPassword =
-    typeof input.newPassword === "string" ? input.newPassword : "";
-
-  if (!/^\d{6}$/.test(otp)) {
-    errors.otp = "OTP must be a 6-digit code.";
-  }
-  if (
-    Array.from(newPassword).length < 8 ||
-    Buffer.byteLength(newPassword, "utf8") > 72
-  ) {
-    errors.newPassword =
-      "Password must be at least 8 characters and no more than 72 bytes.";
-  }
-
-  return {
-    value: { email: forgotValue.email, otp, newPassword },
-    errors,
-  };
+  return parseWithSchema(resetPasswordSchema, input);
 }
