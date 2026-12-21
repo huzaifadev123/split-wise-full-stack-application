@@ -18,7 +18,7 @@ const initialValues = {
   startDate: "",
   endDate: "",
   description: "",
-  currency: "INR",
+  currency: "USD",
   budget: "",
 };
 
