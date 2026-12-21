@@ -94,7 +94,7 @@ const tripSchema = new mongoose.Schema(
       type: String,
       required: true,
       enum: ["USD", "INR", "EUR", "GBP", "CAD", "AUD"],
-      default: "USD",
+      default: "INR",
     },
     budget: {
       type: Number,
