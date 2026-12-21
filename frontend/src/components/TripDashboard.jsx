@@ -12,6 +12,7 @@ import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import EventOutlinedIcon from "@mui/icons-material/EventOutlined";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import GroupOutlinedIcon from "@mui/icons-material/GroupOutlined";
+import PaymentsOutlinedIcon from "@mui/icons-material/PaymentsOutlined";
 
 function formatDate(value) {
   const datePart = value.slice(0, 10).split("-").map(Number);
@@ -28,6 +29,7 @@ export default function TripDashboard({
   onEditTrip,
   onDeleteTrip,
   onManageMembers,
+  onViewContributions,
 }) {
   const [search, setSearch] = useState("");
   const visibleTrips = useMemo(() => {
@@ -140,6 +142,13 @@ export default function TripDashboard({
                   )}
                 </Box>
                 <Box className="trip-card__actions">
+                  <Button
+                    size="small"
+                    startIcon={<PaymentsOutlinedIcon />}
+                    onClick={() => onViewContributions(trip)}
+                  >
+                    Contributions
+                  </Button>
                   {onManageMembers &&
                     ["owner", "manager"].includes(trip.currentUserRole) && (
                     <Button

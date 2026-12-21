@@ -103,13 +103,28 @@ Trip routes require `Authorization: Bearer <token>`.
 The trip creator is the owner and is automatically included in the member list.
 Invited users join as members after accepting. The owner can promote members to
 manager or treasurer. Managers can edit trip details and manage invitations
-and members, but cannot assign roles or delete trips. Treasurer is available
-as a role for contribution management; contribution APIs are not implemented
-yet.
+and members, but cannot assign roles or delete trips.
+
+## Contributions
+
+Contribution routes require `Authorization: Bearer <token>`.
+
+- `GET /api/trips/:tripId/contributions` returns the trip currency, per-member
+  contribution totals, and full contribution history. Any current trip member
+  can view these records.
+- `POST /api/trips/:tripId/contributions` records `{ "memberId": "<user id>",
+  "amount": 25.50, "note": "optional" }`. Owners, managers, and treasurers can
+  record a contribution for any current trip member. Amounts use the trip's
+  currency and support up to two decimal places. The server records who entered
+  it and when.
+
+Contribution records are append-only and cannot be edited or deleted. The
+history endpoint also returns totals for each member, including members with
+no recorded contributions.
 
 The JSON body accepts `name`, `destination`, `startDate`, `endDate`,
 `description` (optional), `currency` (optional; defaults to `USD`), and
 `budget` (optional positive amount, in the selected currency). Dates use
 `YYYY-MM-DD`; past dates are allowed. Supported currencies are USD, INR, EUR,
-GBP, CAD, and AUD. Member invitations are managed separately from trip
-creation.
+GBP, CAD, and AUD. Member invitations and contributions are managed separately
+from trip creation.

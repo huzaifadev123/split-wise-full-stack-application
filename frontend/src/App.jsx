@@ -6,6 +6,7 @@ import DeleteTripDialog from "./components/DeleteTripDialog.jsx";
 import LandingPage from "./components/LandingPage.jsx";
 import ProfileDialog from "./components/ProfileDialog.jsx";
 import TripMembersDialog from "./components/TripMembersDialog.jsx";
+import TripContributionsDialog from "./components/TripContributionsDialog.jsx";
 import { apiRequest, getErrorMessage, TOKEN_KEY } from "./api/client.js";
 import theme from "./theme.js";
 import "./App.css";
@@ -38,6 +39,10 @@ function App() {
  const [memberData, setMemberData] = useState(null);
  const [membersLoading, setMembersLoading] = useState(false);
  const [membersBusy, setMembersBusy] = useState(false);
+ const [contributionsTripId, setContributionsTripId] = useState("");
+ const [contributionsData, setContributionsData] = useState(null);
+ const [contributionsLoading, setContributionsLoading] = useState(false);
+ const [contributionSaving, setContributionSaving] = useState(false);
  const notificationPollingFailed = useRef(false);
  const [toast, setToast] = useState({
    open: false,
@@ -226,6 +231,8 @@ function App() {
      setRejectionNotifications([]);
      setManagingTripId("");
      setMemberData(null);
+     setContributionsTripId("");
+     setContributionsData(null);
    }
  };
 
@@ -321,6 +328,57 @@ function App() {
      notify(getErrorMessage(error), "error");
    } finally {
      setMembersBusy(false);
+   }
+ };
+
+ const loadTripContributions = async (tripId) => {
+   setContributionsLoading(true);
+   try {
+     const result = await apiRequest(
+       `/api/trips/${tripId}/contributions`,
+       { token },
+     );
+     setContributionsData({ tripId, ...result });
+     return true;
+   } catch (error) {
+     notify(getErrorMessage(error), "error");
+     return false;
+   } finally {
+     setContributionsLoading(false);
+   }
+ };
+
+ const openTripContributions = (trip) => {
+   setContributionsTripId(trip.id);
+   setContributionsData(null);
+   void loadTripContributions(trip.id);
+ };
+
+ const handleRecordContribution = async (values) => {
+   if (!contributionsTripId) return false;
+   setContributionSaving(true);
+   try {
+     await apiRequest(
+       `/api/trips/${contributionsTripId}/contributions`,
+       {
+         method: "POST",
+         token,
+         body: JSON.stringify(values),
+       },
+     );
+     const refreshed = await loadTripContributions(contributionsTripId);
+     notify(
+       refreshed
+         ? "Contribution recorded."
+         : "Contribution was recorded, but history could not be refreshed.",
+       refreshed ? "success" : "warning",
+     );
+     return true;
+   } catch (error) {
+     notify(getErrorMessage(error), "error");
+     return false;
+   } finally {
+     setContributionSaving(false);
    }
  };
 
@@ -435,6 +493,7 @@ function App() {
        invitationBusyId={invitationBusyId}
        onRespondToInvitation={handleInvitationResponse}
        onManageMembers={openMemberManager}
+       onViewContributions={openTripContributions}
      />
      <AuthDialog
        key={authMode}
@@ -493,6 +552,22 @@ function App() {
        onInvite={handleInviteMember}
        onRoleChange={handleMemberRoleChange}
        onRemove={handleRemoveMember}
+     />
+     <TripContributionsDialog
+       open={Boolean(contributionsTripId)}
+       trip={trips.find((trip) => trip.id === contributionsTripId)}
+       data={
+         contributionsData?.tripId === contributionsTripId
+           ? contributionsData
+           : null
+       }
+       loading={contributionsLoading}
+       saving={contributionSaving}
+       onClose={() => {
+         setContributionsTripId("");
+         setContributionsData(null);
+       }}
+       onRecord={handleRecordContribution}
      />
      <Snackbar
        open={toast.open}

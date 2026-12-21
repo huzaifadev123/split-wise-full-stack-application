@@ -27,6 +27,7 @@ export default function LandingPage({
   invitationBusyId,
   onRespondToInvitation,
   onManageMembers,
+  onViewContributions,
 }) {
   return (
     <Box className="app-shell">
@@ -110,6 +111,7 @@ export default function LandingPage({
               onEditTrip={onEditTrip}
               onDeleteTrip={onDeleteTrip}
               onManageMembers={onManageMembers}
+              onViewContributions={onViewContributions}
             />
           </>
         ) : (
