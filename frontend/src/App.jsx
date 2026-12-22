@@ -11,6 +11,7 @@ import AuthPage from "./components/AuthPage.jsx";
 import CreateTripDialog from "./components/CreateTripDialog.jsx";
 import DeleteTripDialog from "./components/DeleteTripDialog.jsx";
 import LandingPage from "./components/LandingPage.jsx";
+import DashboardPage from "./components/DashboardPage.jsx";
 import ProfileDialog from "./components/ProfileDialog.jsx";
 import TripMembersDialog from "./components/TripMembersDialog.jsx";
 import TripContributionsDialog from "./components/TripContributionsDialog.jsx";
@@ -54,6 +55,7 @@ function App() {
    Boolean(sessionStorage.getItem(TOKEN_KEY)),
  );
  const [trips, setTrips] = useState([]);
+ const [tripsError, setTripsError] = useState("");
  const [invitations, setInvitations] = useState([]);
  const [rejectionNotifications, setRejectionNotifications] = useState([]);
  const [tripsLoading, setTripsLoading] = useState(false);
@@ -75,6 +77,7 @@ function App() {
  const [contributionsData, setContributionsData] = useState(null);
  const [contributionsLoading, setContributionsLoading] = useState(false);
  const [contributionSaving, setContributionSaving] = useState(false);
+ const [contributionsVersion, setContributionsVersion] = useState(0);
  const notificationPollingFailed = useRef(false);
  const [toast, setToast] = useState({
    open: false,
@@ -132,6 +135,7 @@ function App() {
  const loadTrips = useCallback(
    async (sessionToken) => {
      setTripsLoading(true);
+     setTripsError("");
      try {
        const [tripsResult, invitationsResult] = await Promise.all([
          apiRequest("/api/trips", { token: sessionToken }),
@@ -141,6 +145,7 @@ function App() {
        setInvitations(invitationsResult.invitations);
        await loadTripNotifications(sessionToken);
      } catch (error) {
+       setTripsError(getErrorMessage(error));
        notify(getErrorMessage(error), "error");
      } finally {
        setTripsLoading(false);
@@ -422,6 +427,7 @@ function App() {
          body: JSON.stringify(values),
        },
      );
+     setContributionsVersion((version) => version + 1);
      const refreshed = await loadTripContributions(contributionsTripId);
      notify(
        refreshed
@@ -626,32 +632,34 @@ function App() {
          <Route
            path="/dashboard"
            element={
-             <LandingPage
-               user={user}
-               loadingSession={loadingSession}
-               trips={trips}
-               tripsLoading={tripsLoading}
-               onOpenAuth={openAuth}
-               onOpenProfile={() => setProfileOpen(true)}
-               onLogout={handleLogout}
-               onCreateTrip={openCreateTrip}
-               onEditTrip={openEditTrip}
-               onDeleteTrip={setDeletingTrip}
-               invitations={invitations}
-               rejectionNotifications={rejectionNotifications}
-               onDismissRejectionNotification={(notificationId) =>
-                 setRejectionNotifications((current) =>
-                   current.filter(
-                     (notification) => notification.id !== notificationId,
-                   ),
-                 )
-               }
-               invitationBusyId={invitationBusyId}
-               onRespondToInvitation={handleInvitationResponse}
-               onManageMembers={openMemberManager}
-               onViewContributions={openTripContributions}
-               hideHeader
-             />
+             user ? (
+               <DashboardPage
+                 user={user}
+                 token={token}
+                 trips={trips}
+                 tripsLoading={tripsLoading}
+                 tripsError={tripsError}
+                 invitations={invitations}
+                 rejectionNotifications={rejectionNotifications}
+                 contributionsVersion={contributionsVersion}
+                 onRetryTrips={() => loadTrips(token)}
+                 onCreateTrip={openCreateTrip}
+                 onEditTrip={openEditTrip}
+                 onDeleteTrip={setDeletingTrip}
+                 onManageMembers={openMemberManager}
+                 onViewContributions={openTripContributions}
+               />
+             ) : loadingSession ? (
+               <RoutePlaceholder
+                 title="Getting your account ready"
+                 description="Your trips will be here in a moment."
+               />
+             ) : (
+               <RoutePlaceholder
+                 title="Sign in to see your trips"
+                 description="Your shared trips and contribution summaries live here."
+               />
+             )
            }
          />
          <Route
