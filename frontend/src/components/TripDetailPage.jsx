@@ -428,14 +428,17 @@ export default function TripDetailPage({
       {!loading && error && <ErrorState message={error} onRetry={() => setRefreshVersion((v) => v + 1)} />}
 
       {data && activeTab === "overview" && (
-        <Box
+        <Paper
           role="tabpanel"
           id="panel-overview"
           aria-labelledby="tab-overview"
+          variant="outlined"
           sx={{
             display: "grid",
             gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1fr) 320px" },
             gap: 2.5,
+            p: { xs: 1.5, sm: 2.5 },
+            borderRadius: 3,
           }}
         >
           <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 3 }}>
@@ -462,6 +465,18 @@ export default function TripDetailPage({
                 ))}
               </Stack>
             )}
+            <Box sx={{ mt: 2.5, pt: 2.5, borderTop: 1, borderColor: "divider" }}>
+              <Typography component="h3" variant="h2" sx={{ mb: 0.75 }}>
+                Suggested transfers
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                Equal split estimate based on the Contribution summary.
+              </Typography>
+              <TransferList
+                transfers={settlementPlan.transfers}
+                currency={trip.currency}
+              />
+            </Box>
           </Paper>
           <Stack spacing={2.5}>
             <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3 }}>
@@ -522,69 +537,7 @@ export default function TripDetailPage({
               </Paper>
             )}
           </Stack>
-          <Paper
-            component="section"
-            variant="outlined"
-            aria-label="Recent activity"
-            sx={{ gridColumn: "1 / -1", p: { xs: 2, sm: 3 }, borderRadius: 3 }}
-          >
-            <PageHeader
-              title="Recent activity"
-              description="The latest contribution records for this trip."
-              headingComponent="h2"
-            />
-            {data.contributions.length === 0 ? (
-              <EmptyState
-                title="No recent activity"
-                description="New contributions will appear here."
-              />
-            ) : (
-              <Stack divider={<Box sx={{ borderBottom: 1, borderColor: "divider" }} />}>
-                {data.contributions.slice(0, 5).map((contribution) => (
-                  <Stack
-                    key={contribution.id}
-                    direction={{ xs: "column", sm: "row" }}
-                    spacing={1}
-                    sx={{ py: 1.5, justifyContent: "space-between", alignItems: { sm: "center" } }}
-                  >
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography fontWeight={700} noWrap>
-                        {contribution.member.fullName || contribution.member.username || "A member"}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        contributed · recorded by {contribution.recordedBy.fullName || contribution.recordedBy.username || "a member"}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {dayLabel(contributionDate(contribution))} · {relativeTime(contribution.createdAt)}
-                      </Typography>
-                    </Box>
-                    <Money
-                      value={contribution.amount}
-                      currency={trip.currency}
-                      showSign
-                      color="success.dark"
-                      fontWeight={700}
-                      sx={{ whiteSpace: "nowrap" }}
-                    />
-                  </Stack>
-                ))}
-              </Stack>
-            )}
-            <Box sx={{ mt: 2.5, pt: 2.5, borderTop: 1, borderColor: "divider" }}>
-              <Typography component="h3" variant="h2" sx={{ mb: 0.75 }}>
-                Suggested transfers
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                Equal split estimate based on the Contribution summary.
-              </Typography>
-              <TransferList transfers={settlementPlan.transfers} currency={trip.currency} />
-            </Box>
-            <Alert severity="info" sx={{ mt: 2 }}>
-              Transfers assume the recorded total is split equally among all trip
-              members. This is a client-side estimate, not an expense balance.
-            </Alert>
-          </Paper>
-        </Box>
+        </Paper>
       )}
 
       {data && activeTab === "contributions" && (
