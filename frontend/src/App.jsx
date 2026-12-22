@@ -14,7 +14,7 @@ import LandingPage from "./components/LandingPage.jsx";
 import DashboardPage from "./components/DashboardPage.jsx";
 import TripDetailPage from "./components/TripDetailPage.jsx";
 import InvitationsPage from "./components/InvitationsPage.jsx";
-import ProfileDialog from "./components/ProfileDialog.jsx";
+import ProfilePage from "./components/ProfilePage.jsx";
 import TripMembersDialog from "./components/TripMembersDialog.jsx";
 import TripContributionsDialog from "./components/TripContributionsDialog.jsx";
 import AppShell from "./components/ui/AppShell.jsx";
@@ -64,7 +64,6 @@ function App() {
  const [invitationBusyId, setInvitationBusyId] = useState("");
  const [resetEmail, setResetEmail] = useState("");
  const [authBusy, setAuthBusy] = useState(false);
- const [profileOpen, setProfileOpen] = useState(false);
  const [profileBusy, setProfileBusy] = useState(false);
  const [createTripOpen, setCreateTripOpen] = useState(false);
  const [createTripBusy, setCreateTripBusy] = useState(false);
@@ -471,10 +470,11 @@ function App() {
        body,
      });
      setUser(result.user);
-     setProfileOpen(false);
      notify("Profile updated.");
+     return true;
    } catch (error) {
      notify(getErrorMessage(error), "error");
+     return false;
    } finally {
      setProfileBusy(false);
    }
@@ -600,7 +600,7 @@ function App() {
              themeMode={themeMode}
              onThemeToggle={toggleTheme}
              onOpenAuth={openAuth}
-             onOpenProfile={() => setProfileOpen(true)}
+             onOpenProfile={() => navigate("/profile")}
              onLogout={handleLogout}
            />
          }
@@ -614,7 +614,7 @@ function App() {
                trips={trips}
                tripsLoading={tripsLoading}
                onOpenAuth={openAuth}
-               onOpenProfile={() => setProfileOpen(true)}
+               onOpenProfile={() => navigate("/profile")}
                onLogout={handleLogout}
                onCreateTrip={openCreateTrip}
                onEditTrip={openEditTrip}
@@ -714,26 +714,27 @@ function App() {
          <Route
            path="/profile"
            element={
-             <RoutePlaceholder
-               title="Your profile"
-               description="Manage your personal details and appearance."
-             />
+             user ? (
+               <ProfilePage
+                 user={user}
+                 busy={profileBusy}
+                 onSave={handleProfileSave}
+                 onLogout={handleLogout}
+                 themeMode={themeMode}
+                 onThemeToggle={toggleTheme}
+               />
+             ) : (
+               <RoutePlaceholder
+                 title="Sign in to manage your profile"
+                 description="Profile settings are available after you sign in."
+               />
+             )
            }
          />
          <Route path="*" element={<Navigate to="/" replace />} />
        </Route>
          <Route path="*" element={<Navigate to="/" replace />} />
      </Routes>
-     {profileOpen && user && (
-       <ProfileDialog
-         key={user.id}
-         open={profileOpen}
-         onClose={() => setProfileOpen(false)}
-         user={user}
-         onSave={handleProfileSave}
-         busy={profileBusy}
-       />
-     )}
      {createTripOpen && (
        <CreateTripDialog
          key={editingTrip?.id || "new-trip"}
