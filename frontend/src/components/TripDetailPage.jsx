@@ -384,6 +384,7 @@ export default function TripDetailPage({
                   variant="contained"
                   startIcon={<AddRoundedIcon aria-hidden="true" />}
                   onClick={() => setAddOpen(true)}
+                  sx={{ display: { xs: "none", sm: "inline-flex" } }}
                 >
                   Add contribution
                 </Button>
@@ -580,6 +581,7 @@ export default function TripDetailPage({
                 variant="contained"
                 startIcon={<AddRoundedIcon aria-hidden="true" />}
                 onClick={() => setAddOpen(true)}
+                sx={{ display: { xs: "none", sm: "inline-flex" } }}
               >
                 Add contribution
               </Button>
@@ -596,6 +598,7 @@ export default function TripDetailPage({
                 }
                 actionLabel={canRecord ? "Add contribution" : undefined}
                 onAction={canRecord ? () => setAddOpen(true) : undefined}
+                actionSx={{ display: { xs: "none", sm: "inline-flex" } }}
               />
             </Paper>
           ) : (

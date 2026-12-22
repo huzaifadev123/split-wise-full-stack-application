@@ -1,7 +1,10 @@
 # Authentication API
 
 The backend runs on port `5000` by default. Configure `MONGODB_URI` and a
-`JWT_SECRET` of at least 32 bytes before starting it with `npm start`.
+`JWT_SECRET` of at least 32 bytes before starting it with `npm start`. For
+MongoDB Atlas `mongodb+srv://` connections, the server retries a refused SRV
+DNS lookup with Cloudflare and Google DNS. Set `MONGODB_DNS_SERVERS` to a
+comma-separated list if your network requires different DNS servers.
 Request payloads, route identifiers, authentication claims, and configuration
 values are validated with Zod. Invalid request fields return a `400` response
 with a `details` map; Mongoose schema constraints remain as persistence-level

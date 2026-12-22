@@ -7,6 +7,7 @@ export default function EmptyState({
   description,
   actionLabel,
   onAction,
+  actionSx,
   icon: Icon = InboxOutlinedIcon,
 }) {
   return (
@@ -32,7 +33,7 @@ export default function EmptyState({
         </Typography>
       )}
       {actionLabel && onAction && (
-        <Button variant="contained" onClick={onAction} sx={{ mt: 1 }}>
+        <Button variant="contained" onClick={onAction} sx={{ mt: 1, ...actionSx }}>
           {actionLabel}
         </Button>
       )}
