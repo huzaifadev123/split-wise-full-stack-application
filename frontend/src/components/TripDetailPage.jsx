@@ -36,6 +36,7 @@ import TripMembersPanel from "./TripMembersPanel.jsx";
 import { apiRequest, getErrorMessage } from "../api/client.js";
 import { roundMoney } from "./ui/money-utils.js";
 import { canRole } from "./ui/role-permissions.js";
+import { getSettlementPlan } from "./ui/settlement-utils.js";
 
 function tripDateRange(trip) {
   const format = (value) =>
@@ -76,6 +77,42 @@ function categoryFromNote(note = "") {
 
 function noteWithoutCategory(note = "") {
   return note.replace(/^\[Category: (Food|Transport|Lodging|Activity|Other)\]\s*/, "");
+}
+
+function TransferList({ transfers, currency }) {
+  if (transfers.length === 0) {
+    return (
+      <Typography variant="body2" color="text.secondary">
+        Everyone is settled under an equal split of the recorded contributions.
+      </Typography>
+    );
+  }
+
+  return (
+    <Stack spacing={1}>
+      {transfers.map((transfer, index) => (
+        <Stack
+          key={`${transfer.from.id}-${transfer.to.id}-${index}`}
+          direction={{ xs: "column", sm: "row" }}
+          spacing={1}
+          sx={{ justifyContent: "space-between", alignItems: { sm: "center" } }}
+        >
+          <Typography variant="body2">
+            <strong>{transfer.from.fullName || transfer.from.username || "A member"}</strong>
+            {" owes "}
+            <strong>{transfer.to.fullName || transfer.to.username || "a member"}</strong>
+          </Typography>
+          <Money
+            value={transfer.amountCents / 100}
+            currency={currency}
+            color="error.dark"
+            fontWeight={700}
+            sx={{ whiteSpace: "nowrap" }}
+          />
+        </Stack>
+      ))}
+    </Stack>
+  );
 }
 
 function memberMapForTrip(trip, members) {
@@ -159,7 +196,10 @@ export default function TripDetailPage({
         : null;
   const loading = !data && requestError?.tripId !== tripId;
   const error = requestError?.tripId === tripId ? requestError.message : "";
-  const members = data && trip ? memberMapForTrip(trip, data.members) : [];
+  const members = useMemo(
+    () => (data && trip ? memberMapForTrip(trip, data.members) : []),
+    [data, trip],
+  );
   const totalCents = (data?.contributions || []).reduce(
     (total, contribution) => total + roundMoney(contribution.amount),
     0,
@@ -199,6 +239,7 @@ export default function TripDetailPage({
     }
     return [...totals.entries()].sort((first, second) => second[1] - first[1]);
   }, [data?.contributions]);
+  const settlementPlan = useMemo(() => getSettlementPlan(members), [members]);
 
   const canRecord = data?.canRecord ?? canRole(trip?.currentUserRole, "recordContribution");
   const canInvite = canRole(trip?.currentUserRole, "inviteMember");
@@ -481,6 +522,68 @@ export default function TripDetailPage({
               </Paper>
             )}
           </Stack>
+          <Paper
+            component="section"
+            variant="outlined"
+            aria-label="Recent activity"
+            sx={{ gridColumn: "1 / -1", p: { xs: 2, sm: 3 }, borderRadius: 3 }}
+          >
+            <PageHeader
+              title="Recent activity"
+              description="The latest contribution records for this trip."
+              headingComponent="h2"
+            />
+            {data.contributions.length === 0 ? (
+              <EmptyState
+                title="No recent activity"
+                description="New contributions will appear here."
+              />
+            ) : (
+              <Stack divider={<Box sx={{ borderBottom: 1, borderColor: "divider" }} />}>
+                {data.contributions.slice(0, 5).map((contribution) => (
+                  <Stack
+                    key={contribution.id}
+                    direction={{ xs: "column", sm: "row" }}
+                    spacing={1}
+                    sx={{ py: 1.5, justifyContent: "space-between", alignItems: { sm: "center" } }}
+                  >
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography fontWeight={700} noWrap>
+                        {contribution.member.fullName || contribution.member.username || "A member"}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        contributed · recorded by {contribution.recordedBy.fullName || contribution.recordedBy.username || "a member"}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {dayLabel(contributionDate(contribution))} · {relativeTime(contribution.createdAt)}
+                      </Typography>
+                    </Box>
+                    <Money
+                      value={contribution.amount}
+                      currency={trip.currency}
+                      showSign
+                      color="success.dark"
+                      fontWeight={700}
+                      sx={{ whiteSpace: "nowrap" }}
+                    />
+                  </Stack>
+                ))}
+              </Stack>
+            )}
+            <Box sx={{ mt: 2.5, pt: 2.5, borderTop: 1, borderColor: "divider" }}>
+              <Typography component="h3" variant="h2" sx={{ mb: 0.75 }}>
+                Suggested transfers
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                Equal split estimate based on the Contribution summary.
+              </Typography>
+              <TransferList transfers={settlementPlan.transfers} currency={trip.currency} />
+            </Box>
+            <Alert severity="info" sx={{ mt: 2 }}>
+              Transfers assume the recorded total is split equally among all trip
+              members. This is a client-side estimate, not an expense balance.
+            </Alert>
+          </Paper>
         </Box>
       )}
 
@@ -752,13 +855,15 @@ export default function TripDetailPage({
         maxWidth="sm"
       >
         <Alert severity="info" sx={{ mb: 2 }}>
-          Suggested transfers can’t be calculated from contributions alone.
-          Contributions record who paid into the trip, not the underlying shared
-          expenses or each member’s share.
+          These are client-side equal-split estimates based on the Contribution
+          summary, not expense balances.
         </Alert>
-        <EmptyState
-          title="No transfers to suggest"
-          description="Once expense and split data is available, settlement suggestions can be shown here."
+        <Typography component="h2" variant="h2" sx={{ mb: 1.5 }}>
+          Suggested transfers
+        </Typography>
+        <TransferList
+          transfers={settlementPlan.transfers}
+          currency={trip.currency}
         />
       </Modal>
 

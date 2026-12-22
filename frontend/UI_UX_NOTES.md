@@ -78,6 +78,10 @@ record for any member; treasurers and members can record only for themselves.
 - Contributions now accept an additive date-only field. The UI defaults it to
   the user’s local today and the API falls back to the server date for older
   clients or historical records.
+- Overview suggested transfers use a transparent client-side equal-split
+  estimate: each member’s contribution is compared with the total divided by
+  the member count, then debtors are matched to contributors. The UI labels this
+  as an estimate and never treats it as a backend expense balance.
 - Profile photos continue through the existing multipart profile update and
   Cloudinary flow; the UI enforces the backend's 1 MB upload limit.
 

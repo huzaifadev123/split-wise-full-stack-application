@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { formatMoney, roundMoney } from "./money-utils.js";
 import { getBalanceBarProps, getBalanceWidth } from "./balance-utils.js";
 import { canRole } from "./role-permissions.js";
+import { getSettlementPlan } from "./settlement-utils.js";
 
 test("money helpers round to cents symmetrically and format at the edge", () => {
   assert.equal(roundMoney(1.005), 101);
@@ -35,4 +36,24 @@ test("role permissions match the trip actions supported by the UI", () => {
   assert.equal(canRole("treasurer", "recordContribution"), true);
   assert.equal(canRole("member", "recordContribution"), true);
   assert.equal(canRole("unknown", "recordContribution"), false);
+});
+
+test("equal-split settlement suggests the expected transfer", () => {
+  const plan = getSettlementPlan([
+    { id: "a", total: 200 },
+    { id: "b", total: 100 },
+    { id: "c", total: 0 },
+  ]);
+
+  assert.equal(plan.balances[0].balanceCents, 10_000);
+  assert.equal(plan.balances[1].balanceCents, 0);
+  assert.equal(plan.balances[2].balanceCents, -10_000);
+  assert.deepEqual(
+    plan.transfers.map((transfer) => ({
+      from: transfer.from.id,
+      to: transfer.to.id,
+      amountCents: transfer.amountCents,
+    })),
+    [{ from: "c", to: "a", amountCents: 10_000 }],
+  );
 });
