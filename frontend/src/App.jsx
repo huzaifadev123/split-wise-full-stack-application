@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, CssBaseline, Snackbar, ThemeProvider } from "@mui/material";
+import { CssBaseline, ThemeProvider } from "@mui/material";
 import {
   Navigate,
   Route,
@@ -10,18 +10,16 @@ import {
 import AuthPage from "./components/AuthPage.jsx";
 import CreateTripDialog from "./components/CreateTripDialog.jsx";
 import DeleteTripDialog from "./components/DeleteTripDialog.jsx";
-import LandingPage from "./components/LandingPage.jsx";
 import DashboardPage from "./components/DashboardPage.jsx";
 import TripDetailPage from "./components/TripDetailPage.jsx";
 import InvitationsPage from "./components/InvitationsPage.jsx";
 import ProfilePage from "./components/ProfilePage.jsx";
-import TripMembersDialog from "./components/TripMembersDialog.jsx";
-import TripContributionsDialog from "./components/TripContributionsDialog.jsx";
 import AppShell from "./components/ui/AppShell.jsx";
 import RoutePlaceholder from "./components/ui/RoutePlaceholder.jsx";
+import ToastProvider from "./components/ui/ToastProvider.jsx";
+import useToast from "./components/ui/useToast.js";
 import { apiRequest, getErrorMessage, TOKEN_KEY } from "./api/client.js";
 import { createAppTheme } from "./theme.js";
-import "./App.css";
 
 const COLOR_MODE_KEY = "splitwise.colorMode";
 const authModeByPath = {
@@ -42,13 +40,11 @@ function getInitialColorMode() {
     : "light";
 }
 
-function App() {
+function AppContent({ themeMode, toggleTheme }) {
  const navigate = useNavigate();
  const location = useLocation();
  const routeAuthMode = authModeByPath[location.pathname];
  const currentAuthMode = routeAuthMode || "login";
- const [themeMode, setThemeMode] = useState(getInitialColorMode);
- const theme = useMemo(() => createAppTheme(themeMode), [themeMode]);
  const [user, setUser] = useState(null);
  const [token, setToken] = useState(
    () => sessionStorage.getItem(TOKEN_KEY) || "",
@@ -70,42 +66,9 @@ function App() {
  const [editingTrip, setEditingTrip] = useState(null);
  const [deletingTrip, setDeletingTrip] = useState(null);
  const [deleteTripBusy, setDeleteTripBusy] = useState(false);
- const [managingTripId, setManagingTripId] = useState("");
- const [memberData, setMemberData] = useState(null);
- const [membersLoading, setMembersLoading] = useState(false);
- const [membersBusy, setMembersBusy] = useState(false);
- const [contributionsTripId, setContributionsTripId] = useState("");
- const [contributionsData, setContributionsData] = useState(null);
- const [contributionsLoading, setContributionsLoading] = useState(false);
- const [contributionSaving, setContributionSaving] = useState(false);
  const [contributionsVersion, setContributionsVersion] = useState(0);
  const notificationPollingFailed = useRef(false);
- const [toast, setToast] = useState({
-   open: false,
-   message: "",
-   severity: "success",
- });
-
- useEffect(() => {
-   if (localStorage.getItem(COLOR_MODE_KEY)) return undefined;
-
-   const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-   const updateMode = (event) => setThemeMode(event.matches ? "dark" : "light");
-   mediaQuery.addEventListener("change", updateMode);
-   return () => mediaQuery.removeEventListener("change", updateMode);
- }, []);
-
- const toggleTheme = () => {
-   const nextMode = themeMode === "dark" ? "light" : "dark";
-   localStorage.setItem(COLOR_MODE_KEY, nextMode);
-   setThemeMode(nextMode);
- };
-
- const notify = useCallback(
-   (message, severity = "success") =>
-     setToast({ open: true, message, severity }),
-   [],
- );
+ const notify = useToast();
 
  const loadTripNotifications = useCallback(
    async (sessionToken) => {
@@ -290,10 +253,6 @@ function App() {
      setTrips([]);
      setInvitations([]);
      setRejectionNotifications([]);
-     setManagingTripId("");
-     setMemberData(null);
-     setContributionsTripId("");
-     setContributionsData(null);
      navigate("/");
    }
  };
@@ -319,134 +278,6 @@ function App() {
      notify(getErrorMessage(error), "error");
    } finally {
      setInvitationBusyId("");
-   }
- };
-
- const loadTripMembers = async (tripId) => {
-   setMembersLoading(true);
-   try {
-     const result = await apiRequest(`/api/trips/${tripId}/members`, { token });
-     setMemberData({ tripId, ...result });
-   } catch (error) {
-     notify(getErrorMessage(error), "error");
-     setManagingTripId("");
-   } finally {
-     setMembersLoading(false);
-   }
- };
-
- const openMemberManager = (trip) => {
-   setManagingTripId(trip.id);
-   setMemberData(null);
-   void loadTripMembers(trip.id);
- };
-
- const handleInviteMember = async (email) => {
-   if (!managingTripId) return false;
-   setMembersBusy(true);
-   try {
-     await apiRequest(`/api/trips/${managingTripId}/invitations`, {
-       method: "POST",
-       token,
-       body: JSON.stringify({ email }),
-     });
-     await loadTripMembers(managingTripId);
-     notify("Invitation sent.");
-     return true;
-   } catch (error) {
-     notify(getErrorMessage(error), "error");
-     return false;
-   } finally {
-     setMembersBusy(false);
-   }
- };
-
- const handleMemberRoleChange = async (userId, role) => {
-   if (!managingTripId) return;
-   setMembersBusy(true);
-   try {
-     await apiRequest(`/api/trips/${managingTripId}/members/${userId}`, {
-       method: "PATCH",
-       token,
-       body: JSON.stringify({ role }),
-     });
-     await loadTripMembers(managingTripId);
-     await loadTrips(token);
-     notify("Member role updated.");
-   } catch (error) {
-     notify(getErrorMessage(error), "error");
-   } finally {
-     setMembersBusy(false);
-   }
- };
-
- const handleRemoveMember = async (userId) => {
-   if (!managingTripId) return;
-   setMembersBusy(true);
-   try {
-     await apiRequest(`/api/trips/${managingTripId}/members/${userId}`, {
-       method: "DELETE",
-       token,
-     });
-     await loadTripMembers(managingTripId);
-     await loadTrips(token);
-     notify("Member removed from trip.");
-   } catch (error) {
-     notify(getErrorMessage(error), "error");
-   } finally {
-     setMembersBusy(false);
-   }
- };
-
- const loadTripContributions = async (tripId) => {
-   setContributionsLoading(true);
-   try {
-     const result = await apiRequest(
-       `/api/trips/${tripId}/contributions`,
-       { token },
-     );
-     setContributionsData({ tripId, ...result });
-     return true;
-   } catch (error) {
-     notify(getErrorMessage(error), "error");
-     return false;
-   } finally {
-     setContributionsLoading(false);
-   }
- };
-
- const openTripContributions = (trip) => {
-   setContributionsTripId(trip.id);
-   setContributionsData(null);
-   void loadTripContributions(trip.id);
- };
-
- const handleRecordContribution = async (values) => {
-   if (!contributionsTripId) return false;
-   setContributionSaving(true);
-   try {
-     await apiRequest(
-       `/api/trips/${contributionsTripId}/contributions`,
-       {
-         method: "POST",
-         token,
-         body: JSON.stringify(values),
-       },
-     );
-     setContributionsVersion((version) => version + 1);
-     const refreshed = await loadTripContributions(contributionsTripId);
-     notify(
-       refreshed
-         ? "Contribution recorded."
-         : "Contribution was recorded, but history could not be refreshed.",
-       refreshed ? "success" : "warning",
-     );
-     return true;
-   } catch (error) {
-     notify(getErrorMessage(error), "error");
-     return false;
-   } finally {
-     setContributionSaving(false);
    }
  };
 
@@ -522,6 +353,7 @@ function App() {
      );
      setDeletingTrip(null);
      notify("Trip deleted successfully.");
+     navigate("/dashboard");
    } catch (error) {
      notify(getErrorMessage(error), "error");
    } finally {
@@ -540,8 +372,7 @@ function App() {
  };
 
  return (
-   <ThemeProvider theme={theme}>
-     <CssBaseline />
+   <>
      <Routes>
        <Route
          path="/login"
@@ -596,6 +427,7 @@ function App() {
          element={
            <AppShell
              user={user}
+             trips={trips}
              invitationsCount={invitations.length}
              themeMode={themeMode}
              onThemeToggle={toggleTheme}
@@ -608,31 +440,9 @@ function App() {
          <Route
            path="/"
            element={
-             <LandingPage
-               user={user}
-               loadingSession={loadingSession}
-               trips={trips}
-               tripsLoading={tripsLoading}
-               onOpenAuth={openAuth}
-               onOpenProfile={() => navigate("/profile")}
-               onLogout={handleLogout}
-               onCreateTrip={openCreateTrip}
-               onEditTrip={openEditTrip}
-               onDeleteTrip={setDeletingTrip}
-               invitations={invitations}
-               rejectionNotifications={rejectionNotifications}
-               onDismissRejectionNotification={(notificationId) =>
-                 setRejectionNotifications((current) =>
-                   current.filter(
-                     (notification) => notification.id !== notificationId,
-                   ),
-                 )
-               }
-               invitationBusyId={invitationBusyId}
-               onRespondToInvitation={handleInvitationResponse}
-               onManageMembers={openMemberManager}
-               onViewContributions={openTripContributions}
-               hideHeader
+             <Navigate
+               to={user || loadingSession ? "/dashboard" : "/login"}
+               replace
              />
            }
          />
@@ -658,6 +468,7 @@ function App() {
                <RoutePlaceholder
                  title="Getting your account ready"
                  description="Your trips will be here in a moment."
+                 loading
                />
              ) : (
                <RoutePlaceholder
@@ -677,11 +488,18 @@ function App() {
                  token={token}
                  user={user}
                  onEditTrip={openEditTrip}
+                 onDeleteTrip={setDeletingTrip}
                  onTripUpdated={() => loadTrips(token)}
                  onContributionsChanged={() =>
                    setContributionsVersion((version) => version + 1)
                  }
                  notify={notify}
+               />
+             ) : loadingSession ? (
+               <RoutePlaceholder
+                 title="Getting this trip ready"
+                 description="Checking your access and loading trip details."
+                 loading
                />
              ) : (
                <RoutePlaceholder
@@ -703,6 +521,12 @@ function App() {
                  onRespond={handleInvitationResponse}
                  onRetry={() => loadTrips(token)}
                />
+             ) : loadingSession ? (
+               <RoutePlaceholder
+                 title="Loading your invitations"
+                 description="Checking your account and pending invitations."
+                 loading
+               />
              ) : (
                <RoutePlaceholder
                  title="Sign in to view invitations"
@@ -723,6 +547,12 @@ function App() {
                  themeMode={themeMode}
                  onThemeToggle={toggleTheme}
                />
+             ) : loadingSession ? (
+               <RoutePlaceholder
+                 title="Loading your profile"
+                 description="Checking your account settings."
+                 loading
+               />
              ) : (
                <RoutePlaceholder
                  title="Sign in to manage your profile"
@@ -731,9 +561,8 @@ function App() {
              )
            }
          />
-         <Route path="*" element={<Navigate to="/" replace />} />
        </Route>
-         <Route path="*" element={<Navigate to="/" replace />} />
+       <Route path="*" element={<Navigate to="/" replace />} />
      </Routes>
      {createTripOpen && (
        <CreateTripDialog
@@ -754,56 +583,35 @@ function App() {
        onConfirm={handleDeleteTrip}
        busy={deleteTripBusy}
      />
-     <TripMembersDialog
-       open={Boolean(managingTripId)}
-       trip={trips.find((trip) => trip.id === managingTripId)}
-       members={
-         memberData?.tripId === managingTripId ? memberData.members : []
-       }
-       invitations={
-         memberData?.tripId === managingTripId ? memberData.invitations : []
-       }
-       loading={membersLoading}
-       busy={membersBusy}
-       onClose={() => {
-         setManagingTripId("");
-         setMemberData(null);
-       }}
-       onInvite={handleInviteMember}
-       onRoleChange={handleMemberRoleChange}
-       onRemove={handleRemoveMember}
-     />
-     <TripContributionsDialog
-       open={Boolean(contributionsTripId)}
-       trip={trips.find((trip) => trip.id === contributionsTripId)}
-       data={
-         contributionsData?.tripId === contributionsTripId
-           ? contributionsData
-           : null
-       }
-       loading={contributionsLoading}
-       saving={contributionSaving}
-       onClose={() => {
-         setContributionsTripId("");
-         setContributionsData(null);
-       }}
-       onRecord={handleRecordContribution}
-     />
-     <Snackbar
-       open={toast.open}
-       autoHideDuration={5500}
-       onClose={() => setToast((current) => ({ ...current, open: false }))}
-       anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-     >
-       <Alert
-         severity={toast.severity}
-         variant="filled"
-         onClose={() => setToast((current) => ({ ...current, open: false }))}
-         sx={{ width: "100%" }}
-       >
-         {toast.message}
-       </Alert>
-     </Snackbar>
+ </>
+ );
+}
+
+function App() {
+ const [themeMode, setThemeMode] = useState(getInitialColorMode);
+ const theme = useMemo(() => createAppTheme(themeMode), [themeMode]);
+
+ useEffect(() => {
+   if (localStorage.getItem(COLOR_MODE_KEY)) return undefined;
+
+   const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+   const updateMode = (event) => setThemeMode(event.matches ? "dark" : "light");
+   mediaQuery.addEventListener("change", updateMode);
+   return () => mediaQuery.removeEventListener("change", updateMode);
+ }, []);
+
+ const toggleTheme = () => {
+   const nextMode = themeMode === "dark" ? "light" : "dark";
+   localStorage.setItem(COLOR_MODE_KEY, nextMode);
+   setThemeMode(nextMode);
+ };
+
+ return (
+   <ThemeProvider theme={theme}>
+     <CssBaseline />
+     <ToastProvider>
+       <AppContent themeMode={themeMode} toggleTheme={toggleTheme} />
+     </ToastProvider>
    </ThemeProvider>
  );
 }

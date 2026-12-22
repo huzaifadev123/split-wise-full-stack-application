@@ -17,9 +17,9 @@ export default function Money({
   const signColor =
     color ||
     (numericValue > 0
-      ? "success.main"
+      ? "success.dark"
       : numericValue < 0
-        ? "error.main"
+        ? "error.dark"
         : "text.secondary");
   const prefix = showSign && numericValue > 0 ? "+" : "";
   const formatted = formatMoney(Math.abs(numericValue), currency);

@@ -1,14 +1,12 @@
 import { useState } from "react";
 import {
+  Box,
   Button,
   CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   MenuItem,
   TextField,
 } from "@mui/material";
+import Modal from "./ui/Modal.jsx";
 
 const currencies = ["USD", "INR", "EUR", "GBP", "CAD", "AUD"];
 
@@ -42,13 +40,43 @@ export default function CreateTripDialog({
         }
       : initialValues,
   );
+  const [errors, setErrors] = useState({});
 
   const update = (field) => (event) => {
     setValues((current) => ({ ...current, [field]: event.target.value }));
+    setErrors((current) => ({ ...current, [field]: "" }));
   };
 
   const submit = (event) => {
     event.preventDefault();
+    const nextErrors = {};
+    if (!values.name.trim() || values.name.trim().length > 100) {
+      nextErrors.name = "Enter a trip name of up to 100 characters.";
+    }
+    if (!values.destination.trim() || values.destination.trim().length > 100) {
+      nextErrors.destination = "Enter a destination of up to 100 characters.";
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(values.startDate)) {
+      nextErrors.startDate = "Enter a valid start date.";
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(values.endDate)) {
+      nextErrors.endDate = "Enter a valid end date.";
+    } else if (values.startDate && values.endDate < values.startDate) {
+      nextErrors.endDate = "End date cannot be before the start date.";
+    }
+    if (values.description.trim().length > 1000) {
+      nextErrors.description = "Description must be 1000 characters or fewer.";
+    }
+    if (
+      values.budget !== "" &&
+      (!/^\d+(?:\.\d{1,2})?$/.test(String(values.budget)) ||
+        Number(values.budget) < 0.01 ||
+        Number(values.budget) > 1_000_000_000)
+    ) {
+      nextErrors.budget = "Enter a budget from 0.01 to 1 billion.";
+    }
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
     onSubmit({
       ...values,
       budget: values.budget === "" ? undefined : Number(values.budget),
@@ -56,23 +84,38 @@ export default function CreateTripDialog({
   };
 
   return (
-    <Dialog
+    <Modal
       open={open}
-      onClose={busy ? undefined : onClose}
-      fullWidth
+      onClose={onClose}
       maxWidth="sm"
-      aria-labelledby="create-trip-title"
+      title={trip ? "Edit trip" : "Create a trip"}
+      disableClose={busy}
+      actions={
+        <>
+          <Button color="inherit" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="trip-details-form"
+            variant="contained"
+            disabled={busy}
+          >
+            {busy ? (
+              <CircularProgress size={20} color="inherit" />
+            ) : (
+              trip ? "Save changes" : "Create trip"
+            )}
+          </Button>
+        </>
+      }
     >
-      <form onSubmit={submit}>
-        <DialogTitle id="create-trip-title">
-          {trip ? "Edit trip" : "Create a trip"}
-        </DialogTitle>
-        <DialogContent
+      <form id="trip-details-form" onSubmit={submit}>
+        <Box
           sx={{
             display: "grid",
             gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
             gap: 2,
-            pt: "12px !important",
           }}
         >
           <TextField
@@ -82,6 +125,8 @@ export default function CreateTripDialog({
             slotProps={{ htmlInput: { maxLength: 100 } }}
             value={values.name}
             onChange={update("name")}
+            error={Boolean(errors.name)}
+            helperText={errors.name}
           />
           <TextField
             label="Destination"
@@ -89,6 +134,8 @@ export default function CreateTripDialog({
             slotProps={{ htmlInput: { maxLength: 100 } }}
             value={values.destination}
             onChange={update("destination")}
+            error={Boolean(errors.destination)}
+            helperText={errors.destination}
           />
           <TextField
             label="Start date"
@@ -97,6 +144,8 @@ export default function CreateTripDialog({
             slotProps={{ inputLabel: { shrink: true } }}
             value={values.startDate}
             onChange={update("startDate")}
+            error={Boolean(errors.startDate)}
+            helperText={errors.startDate}
           />
           <TextField
             label="End date"
@@ -108,6 +157,8 @@ export default function CreateTripDialog({
             }}
             value={values.endDate}
             onChange={update("endDate")}
+            error={Boolean(errors.endDate)}
+            helperText={errors.endDate}
           />
           <TextField
             label="Currency"
@@ -130,7 +181,8 @@ export default function CreateTripDialog({
             }}
             value={values.budget}
             onChange={update("budget")}
-            helperText={`In ${values.currency}`}
+            error={Boolean(errors.budget)}
+            helperText={errors.budget || `In ${values.currency}`}
           />
           <TextField
             label="Description (optional)"
@@ -140,22 +192,12 @@ export default function CreateTripDialog({
             slotProps={{ htmlInput: { maxLength: 1000 } }}
             value={values.description}
             onChange={update("description")}
+            error={Boolean(errors.description)}
+            helperText={errors.description}
             sx={{ gridColumn: { xs: "auto", sm: "1 / -1" } }}
           />
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button color="inherit" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="contained" disabled={busy}>
-            {busy ? (
-              <CircularProgress size={20} color="inherit" />
-            ) : (
-              trip ? "Save changes" : "Create trip"
-            )}
-          </Button>
-        </DialogActions>
+        </Box>
       </form>
-    </Dialog>
+    </Modal>
   );
 }

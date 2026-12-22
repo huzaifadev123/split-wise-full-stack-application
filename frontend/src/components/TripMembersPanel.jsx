@@ -12,6 +12,7 @@ import {
 } from "@mui/material";
 import GroupAddOutlinedIcon from "@mui/icons-material/GroupAddOutlined";
 import ConfirmDialog from "./ui/ConfirmDialog.jsx";
+import DataTable from "./ui/DataTable.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import ErrorState from "./ui/ErrorState.jsx";
 import PageHeader from "./ui/PageHeader.jsx";
@@ -172,6 +173,63 @@ export default function TripMembersPanel({
   };
 
   const loading = canManage && !remoteData && !error;
+  const memberIdentity = (member) => (
+    <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", minWidth: 0 }}>
+      <Avatar
+        src={member.profilePicture || undefined}
+        alt=""
+        sx={{ width: 44, height: 44 }}
+      >
+        {member.fullName?.charAt(0) || member.username?.charAt(0) || "?"}
+      </Avatar>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography fontWeight={700} noWrap>
+          {member.fullName || member.username || "Trip member"}
+        </Typography>
+        {member.username && (
+          <Typography variant="caption" color="text.secondary">
+            @{member.username}
+          </Typography>
+        )}
+      </Box>
+    </Stack>
+  );
+  const memberRoleControl = (member) => {
+    const isOwner = member.role === "owner";
+    return canChangeRoles && !isOwner ? (
+      <TextField
+        select
+        size="small"
+        label={`Role for ${member.fullName || member.username}`}
+        value={member.role}
+        disabled={busy}
+        onChange={(event) => updateRole(member.userId, event.target.value)}
+        sx={{ minWidth: { xs: 122, sm: 150 } }}
+      >
+        {editableRoles.map((role) => (
+          <MenuItem key={role} value={role}>
+            {role[0].toUpperCase() + role.slice(1)}
+          </MenuItem>
+        ))}
+      </TextField>
+    ) : (
+      <RoleBadge role={member.role} />
+    );
+  };
+  const canRemoveMember = (member) =>
+    canRemove &&
+    member.role !== "owner" &&
+    (trip.currentUserRole === "owner" || member.role !== "manager");
+  const memberActions = (member) =>
+    canRemoveMember(member) ? (
+      <Button
+        color="error"
+        disabled={busy}
+        onClick={() => setMemberToRemove(member)}
+      >
+        Remove
+      </Button>
+    ) : null;
 
   return (
     <Box>
@@ -236,79 +294,50 @@ export default function TripMembersPanel({
           />
         </Paper>
       ) : (
-        <Stack spacing={1.25}>
-          {members.map((member) => {
-            const isOwner = member.role === "owner";
-            const canRemoveThisMember =
-              canRemove &&
-              !isOwner &&
-              (trip.currentUserRole === "owner" || member.role !== "manager");
-            return (
-              <Paper
-                component="article"
-                key={member.userId}
-                variant="outlined"
+        <DataTable
+          ariaLabel="Trip members"
+          rows={members}
+          getRowId={(member) => member.userId}
+          columns={[
+            {
+              key: "member",
+              label: "Member",
+              render: memberIdentity,
+            },
+            {
+              key: "role",
+              label: "Role",
+              render: memberRoleControl,
+            },
+            {
+              key: "actions",
+              label: "Actions",
+              align: "right",
+              render: memberActions,
+            },
+          ]}
+          renderMobileCard={(member) => (
+            <Paper
+              component="article"
+              variant="outlined"
+              sx={{ p: 1.5, borderRadius: 3 }}
+            >
+              {memberIdentity(member)}
+              <Stack
+                direction="row"
+                spacing={1}
                 sx={{
-                  display: "flex",
+                  mt: 1.5,
                   alignItems: "center",
-                  gap: 1.5,
-                  p: 1.5,
-                  borderRadius: 3,
+                  justifyContent: "space-between",
                 }}
               >
-                <Avatar
-                  src={member.profilePicture || undefined}
-                  alt=""
-                  sx={{ width: 44, height: 44 }}
-                >
-                  {member.fullName?.charAt(0) ||
-                    member.username?.charAt(0) ||
-                    "?"}
-                </Avatar>
-                <Box sx={{ minWidth: 0, flex: 1 }}>
-                  <Typography fontWeight={700} noWrap>
-                    {member.fullName || member.username || "Trip member"}
-                  </Typography>
-                  {member.username && (
-                    <Typography variant="caption" color="text.secondary">
-                      @{member.username}
-                    </Typography>
-                  )}
-                </Box>
-                {canChangeRoles && !isOwner ? (
-                  <TextField
-                    select
-                    size="small"
-                    label={`Role for ${member.fullName || member.username}`}
-                    value={member.role}
-                    disabled={busy}
-                    onChange={(event) =>
-                      updateRole(member.userId, event.target.value)
-                    }
-                    sx={{ width: { xs: 122, sm: 150 } }}
-                  >
-                    {editableRoles.map((role) => (
-                      <MenuItem key={role} value={role}>
-                        {role[0].toUpperCase() + role.slice(1)}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                ) : (
-                  <RoleBadge role={member.role} />
-                )}
-                {canRemoveThisMember && (
-                  <Button
-                    color="error"
-                    disabled={busy}
-                    onClick={() => setMemberToRemove(member)}
-                  >
-                    Remove
-                  </Button>
-                )}
-              </Paper>
-            );
-          })}
-        </Stack>
+                {memberRoleControl(member)}
+                {memberActions(member)}
+              </Stack>
+            </Paper>
+          )}
+        />
       )}
 
       {canManage && !loading && !error && (

@@ -1,6 +1,6 @@
 import { Box, Stack, Typography } from "@mui/material";
 import Money from "./Money.jsx";
-import { getBalanceWidth } from "./balance-utils.js";
+import { getBalanceBarProps } from "./balance-utils.js";
 
 // Visualize a member's share of a contribution summary.
 export default function BalanceBar({
@@ -8,9 +8,9 @@ export default function BalanceBar({
   value,
   maximum,
   currency,
-  color = "primary.main",
+  color = "primary.dark",
 }) {
-  const width = getBalanceWidth(value, maximum);
+  const barProps = getBalanceBarProps(label, value, maximum);
 
   return (
     <Box>
@@ -32,11 +32,11 @@ export default function BalanceBar({
         />
       </Stack>
       <Box
-        role="progressbar"
-        aria-label={`${label} contribution`}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={width}
+        role={barProps.role}
+        aria-label={barProps.ariaLabel}
+        aria-valuemin={barProps.ariaValueMin}
+        aria-valuemax={barProps.ariaValueMax}
+        aria-valuenow={barProps.ariaValueNow}
         sx={{
           height: 8,
           borderRadius: 999,
@@ -46,7 +46,7 @@ export default function BalanceBar({
       >
         <Box
           sx={{
-            width: `${width}%`,
+            width: `${barProps.ariaValueNow}%`,
             height: "100%",
             borderRadius: 999,
             bgcolor: color,

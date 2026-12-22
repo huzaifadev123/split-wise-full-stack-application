@@ -10,7 +10,7 @@ import {
 } from "@mui/material";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 
-// Wrap a labelled dialog and present it full-screen on narrow viewports.
+// Wrap a labelled dialog and present it as a bottom sheet on narrow viewports.
 export default function Modal({
   open,
   title,
@@ -22,17 +22,28 @@ export default function Modal({
 }) {
   const titleId = useId();
   const theme = useTheme();
-  const fullScreen = useMediaQuery(theme.breakpoints.down("sm"));
+  const mobile = useMediaQuery(theme.breakpoints.down("sm"));
 
   return (
     <Dialog
       open={open}
       onClose={disableClose ? undefined : onClose}
-      fullScreen={fullScreen}
       fullWidth
       maxWidth={maxWidth}
       aria-labelledby={titleId}
       scroll="paper"
+      transitionDuration={180}
+      sx={{
+        "& .MuiDialog-container": {
+          alignItems: mobile ? "flex-end" : "center",
+        },
+        "& .MuiDialog-paper": {
+          width: mobile ? "100%" : undefined,
+          maxHeight: mobile ? "90dvh" : undefined,
+          m: mobile ? 0 : undefined,
+          borderRadius: mobile ? "16px 16px 0 0" : undefined,
+        },
+      }}
     >
       <DialogTitle
         id={titleId}

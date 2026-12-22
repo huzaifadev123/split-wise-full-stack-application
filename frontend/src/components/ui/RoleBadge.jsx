@@ -22,7 +22,14 @@ export default function RoleBadge({ role }) {
       color={color}
       size="small"
       variant="outlined"
-      sx={{ fontWeight: 600, borderRadius: 999 }}
+      sx={{
+        fontWeight: 600,
+        borderRadius: 999,
+        ...(color !== "default" && {
+          color: `${color}.text`,
+          borderColor: `${color}.text`,
+        }),
+      }}
     />
   );
 }

@@ -342,7 +342,7 @@ export default function DashboardPage({
   );
 
   return (
-    <Box sx={{ maxWidth: 1440, mx: "auto" }}>
+    <Box sx={{ maxWidth: 1440, mx: "auto" }} aria-busy={tripsLoading || contributionLoading}>
       <PageHeader
         title={`Good ${new Date().getHours() < 12 ? "morning" : "day"}, ${user?.fullName?.split(" ")[0] || "there"}`}
         description="A clear view of your shared trips and contributions."
@@ -399,13 +399,13 @@ export default function DashboardPage({
             label="You are owed"
             value="—"
             detail="No settlement data"
-            tone="success.main"
+            tone="success.dark"
           />
           <StatCard
             label="You owe"
             value="—"
             detail="No settlement data"
-            tone="error.main"
+            tone="error.dark"
           />
           <StatCard
             label="Total trips"

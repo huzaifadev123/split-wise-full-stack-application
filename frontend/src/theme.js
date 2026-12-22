@@ -27,11 +27,28 @@ export function createAppTheme(mode) {
         dark: palette.primaryPressed,
         light: palette.primaryHover,
         contrastText: "#062A23",
+        text: palette.primaryText,
       },
-      error: { main: palette.danger },
-      warning: { main: palette.warning },
-      success: { main: palette.success },
-      info: { main: palette.info },
+      error: {
+        main: palette.danger,
+        dark: palette.dangerText,
+        contrastText: "#0F172A",
+      },
+      warning: {
+        main: palette.warning,
+        dark: palette.warningText,
+        contrastText: "#0F172A",
+      },
+      success: {
+        main: palette.success,
+        dark: palette.successText,
+        contrastText: "#0F172A",
+      },
+      info: {
+        main: palette.info,
+        dark: palette.infoText,
+        contrastText: "#0F172A",
+      },
       background: { default: palette.background, paper: palette.surface },
       divider: palette.border,
       text: {
@@ -46,7 +63,7 @@ export function createAppTheme(mode) {
       fontFamily: tokens.typography.fontFamily,
       h1: tokens.typography.h1,
       h2: tokens.typography.h2,
-      h3: { fontSize: "1.125rem", lineHeight: 1.5, fontWeight: 600 },
+      h3: tokens.typography.display,
       body1: tokens.typography.body,
       body2: { fontSize: "0.8125rem", lineHeight: 1.55, fontWeight: 400 },
       caption: tokens.typography.caption,
@@ -72,7 +89,7 @@ export function createAppTheme(mode) {
             },
           },
           ":focus-visible": {
-            outline: `2px solid ${palette.primary}`,
+            outline: `2px solid ${palette.primaryPressed}`,
             outlineOffset: 2,
           },
         },
@@ -84,6 +101,12 @@ export function createAppTheme(mode) {
             minHeight: 44,
             boxShadow: "none",
             transitionDuration: "160ms",
+            "&.MuiButton-textPrimary, &.MuiButton-outlinedPrimary": {
+              color: palette.primaryText,
+            },
+            "&.MuiButton-textError, &.MuiButton-outlinedError": {
+              color: palette.dangerText,
+            },
           },
         },
       },
@@ -97,7 +120,51 @@ export function createAppTheme(mode) {
       },
       MuiOutlinedInput: {
         styleOverrides: {
-          root: { borderRadius: tokens.radius.input },
+          root: {
+            borderRadius: tokens.radius.input,
+            minHeight: 44,
+            "& .MuiOutlinedInput-notchedOutline": {
+              borderColor: palette.controlBorder,
+            },
+            "&:hover .MuiOutlinedInput-notchedOutline": {
+              borderColor: palette.primaryPressed,
+            },
+            "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
+              borderColor: palette.primaryPressed,
+              borderWidth: 2,
+            },
+            "&.Mui-error .MuiOutlinedInput-notchedOutline": {
+              borderColor: palette.danger,
+            },
+          },
+        },
+      },
+      MuiFormHelperText: {
+        styleOverrides: {
+          root: { "&.Mui-error": { color: palette.dangerText } },
+        },
+      },
+      MuiInputLabel: {
+        styleOverrides: {
+          root: { "&.Mui-error": { color: palette.dangerText } },
+        },
+      },
+      MuiTab: {
+        styleOverrides: {
+          root: {
+            minHeight: 48,
+            "&.Mui-selected": { color: palette.primaryText },
+          },
+        },
+      },
+      MuiTabs: {
+        styleOverrides: {
+          indicator: { backgroundColor: palette.primaryPressed },
+        },
+      },
+      MuiLinearProgress: {
+        styleOverrides: {
+          bar: { backgroundColor: palette.primaryPressed },
         },
       },
       MuiPaper: {

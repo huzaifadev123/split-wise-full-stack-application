@@ -93,6 +93,7 @@ export default function TripDetailPage({
   token,
   user,
   onEditTrip,
+  onDeleteTrip,
   onContributionsChanged,
   onTripUpdated,
   notify,
@@ -101,7 +102,8 @@ export default function TripDetailPage({
   const navigate = useNavigate();
   const location = useLocation();
   const trip = trips.find((item) => item.id === tripId);
-  const [tab, setTab] = useState(() => location.state?.initialTab || "overview");
+  const [tab, setTab] = useState("overview");
+  const activeTab = location.state?.initialTab || tab;
   const [remoteResult, setRemoteResult] = useState(null);
   const [localResult, setLocalResult] = useState(null);
   const [requestError, setRequestError] = useState(null);
@@ -112,6 +114,19 @@ export default function TripDetailPage({
   const [addOpen, setAddOpen] = useState(false);
   const [settleOpen, setSettleOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (location.state?.openContributionForm) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.key, location.pathname, location.state, navigate]);
+
+  const changeTab = (nextTab) => {
+    setTab(nextTab);
+    if (location.state?.initialTab || location.state?.openContributionForm) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  };
 
   useEffect(() => {
     if (!tripId || !token) return undefined;
@@ -313,7 +328,7 @@ export default function TripDetailPage({
               {canInvite && (
                 <Button
                   startIcon={<GroupAddOutlinedIcon aria-hidden="true" />}
-                  onClick={() => setTab("members")}
+                  onClick={() => changeTab("members")}
                 >
                   Invite member
                 </Button>
@@ -348,8 +363,8 @@ export default function TripDetailPage({
       </Box>
 
       <Tabs
-        value={tab}
-        onChange={setTab}
+        value={activeTab}
+        onChange={changeTab}
         tabs={[
           { value: "overview", label: "Overview" },
           { value: "contributions", label: "Contributions" },
@@ -366,7 +381,7 @@ export default function TripDetailPage({
       )}
       {!loading && error && <ErrorState message={error} onRetry={() => setRefreshVersion((v) => v + 1)} />}
 
-      {data && tab === "overview" && (
+      {data && activeTab === "overview" && (
         <Box
           role="tabpanel"
           id="panel-overview"
@@ -464,7 +479,7 @@ export default function TripDetailPage({
         </Box>
       )}
 
-      {data && tab === "contributions" && (
+      {data && activeTab === "contributions" && (
         <Box
           role="tabpanel"
           id="panel-contributions"
@@ -603,7 +618,7 @@ export default function TripDetailPage({
                             value={contribution.amount}
                             currency={trip.currency}
                             showSign
-                            color="success.main"
+                            color="success.dark"
                             fontWeight={700}
                             sx={{ whiteSpace: "nowrap", alignSelf: "start" }}
                           />
@@ -618,7 +633,7 @@ export default function TripDetailPage({
         </Box>
       )}
 
-      {data && tab === "members" && (
+      {data && activeTab === "members" && (
         <TripMembersPanel
           key={trip.id}
           trip={trip}
@@ -627,13 +642,71 @@ export default function TripDetailPage({
           onTripUpdated={onTripUpdated}
         />
       )}
-      {data && tab === "settings" && (
-        <Paper variant="outlined" sx={{ borderRadius: 3 }}>
-          <EmptyState
-            title="Trip settings"
-            description="Trip settings will be available in the next redesign phase."
-          />
-        </Paper>
+      {data && activeTab === "settings" && (
+        <Stack
+          role="tabpanel"
+          id="panel-settings"
+          aria-labelledby="tab-settings"
+          spacing={2}
+        >
+          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 3 }}>
+            <Stack
+              direction={{ xs: "column", sm: "row" }}
+              spacing={2}
+              sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}
+            >
+              <Box>
+                <Typography component="h2" variant="h2">
+                  Trip details
+                </Typography>
+                <Typography color="text.secondary" sx={{ mt: 0.5 }}>
+                  {trip.name} · {trip.destination} · {tripDateRange(trip)}
+                </Typography>
+                {trip.budget != null && (
+                  <Typography color="text.secondary" sx={{ mt: 0.5 }}>
+                    Budget: <Money value={trip.budget} currency={trip.currency} />
+                  </Typography>
+                )}
+              </Box>
+              {canEdit && (
+                <Button
+                  variant="outlined"
+                  startIcon={<EditOutlinedIcon aria-hidden="true" />}
+                  onClick={() => onEditTrip(trip)}
+                >
+                  Edit trip details
+                </Button>
+              )}
+            </Stack>
+            <Alert severity="info" sx={{ mt: 2 }}>
+              Trip archiving is not supported by the current API.
+            </Alert>
+          </Paper>
+          {canRole(trip.currentUserRole, "deleteTrip") && (
+            <Paper
+              variant="outlined"
+              sx={{
+                p: { xs: 2, sm: 3 },
+                borderRadius: 3,
+                borderColor: "error.main",
+              }}
+            >
+              <Typography component="h2" variant="h2" color="error.dark">
+                Danger zone
+              </Typography>
+              <Typography color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>
+                Permanently delete this trip and its associated data.
+              </Typography>
+              <Button
+                color="error"
+                variant="outlined"
+                onClick={() => onDeleteTrip(trip)}
+              >
+                Delete trip
+              </Button>
+            </Paper>
+          )}
+        </Stack>
       )}
 
       {canRecord && (
@@ -656,6 +729,7 @@ export default function TripDetailPage({
       )}
 
       <ContributionFormDialog
+        key={addOpen || Boolean(location.state?.openContributionForm) ? "open" : "closed"}
         open={
           addOpen ||
           (Boolean(location.state?.openContributionForm) && Boolean(data))

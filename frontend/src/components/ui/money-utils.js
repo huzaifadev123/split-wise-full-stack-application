@@ -1,6 +1,8 @@
 export function roundMoney(value) {
   if (!Number.isFinite(Number(value))) return 0;
-  return Math.round((Number(value) + Number.EPSILON) * 100);
+  const amount = Number(value);
+  const sign = Math.sign(amount);
+  return sign * Math.round((Math.abs(amount) + Number.EPSILON) * 100);
 }
 
 export function formatMoney(value, currency = "USD", locale) {

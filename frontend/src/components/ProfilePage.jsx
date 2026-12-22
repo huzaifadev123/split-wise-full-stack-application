@@ -183,7 +183,7 @@ export default function ProfilePage({
                 JPEG, PNG, WebP, or AVIF · max 1 MB
               </Typography>
               {fileError && (
-                <Typography role="alert" variant="caption" color="error">
+                <Typography role="alert" variant="caption" color="error.dark">
                   {fileError}
                 </Typography>
               )}

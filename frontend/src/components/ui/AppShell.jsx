@@ -1,17 +1,25 @@
-import { useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   AppBar,
   Avatar,
   Box,
   Button,
   Divider,
+  Dialog,
+  DialogContent,
+  DialogTitle,
   IconButton,
+  List,
+  ListItemButton,
+  ListItemText,
   ListItemIcon,
   Menu,
   MenuItem,
+  TextField,
   Toolbar,
   Typography,
+  useMediaQuery,
 } from "@mui/material";
 import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
@@ -30,6 +38,7 @@ const navigation = [
 // Wrap routed pages with responsive navigation and shared account controls.
 export default function AppShell({
   user,
+  trips = [],
   invitationsCount = 0,
   themeMode,
   onThemeToggle,
@@ -38,7 +47,74 @@ export default function AppShell({
   onLogout,
 }) {
   const [menuAnchor, setMenuAnchor] = useState(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeSelection, setActiveSelection] = useState({
+    query: "",
+    index: 0,
+  });
+  const activeResult =
+    activeSelection.query === searchQuery ? activeSelection.index : 0;
   const location = useLocation();
+  const navigate = useNavigate();
+  const mobile = useMediaQuery((theme) => theme.breakpoints.down("sm"));
+
+  const searchResults = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase();
+    if (!query) return [];
+
+    return trips
+      .flatMap((trip) => {
+        const tripResult =
+          `${trip.name} ${trip.destination} ${trip.description || ""}`
+            .toLocaleLowerCase()
+            .includes(query)
+            ? [
+                {
+                  id: `trip-${trip.id}`,
+                  title: trip.name,
+                  subtitle: trip.destination,
+                  type: "Trip",
+                  to: `/trips/${trip.id}`,
+                  tab: "overview",
+                },
+              ]
+            : [];
+        const memberResults = (trip.members || [])
+          .filter((member) =>
+            `${member.fullName || ""} ${member.username || ""} ${member.email || ""}`
+              .toLocaleLowerCase()
+              .includes(query),
+          )
+          .map((member) => ({
+            id: `member-${trip.id}-${member.userId}`,
+            title: member.fullName || member.username || "Trip member",
+            subtitle: `Member in ${trip.name}`,
+            type: "Member",
+            to: `/trips/${trip.id}`,
+            tab: "members",
+          }));
+        return [...tripResult, ...memberResults];
+      })
+      .slice(0, 8);
+  }, [searchQuery, trips]);
+
+  useEffect(() => {
+    const openShortcut = (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", openShortcut);
+    return () => window.removeEventListener("keydown", openShortcut);
+  }, []);
+
+  const openResult = (result) => {
+    setSearchOpen(false);
+    setSearchQuery("");
+    navigate(result.to, { state: { initialTab: result.tab } });
+  };
 
   const navItem = (item, mobile = false) => {
     const Icon = item.icon;
@@ -57,7 +133,7 @@ export default function AppShell({
           justifyContent: mobile ? "center" : "flex-start",
           minWidth: mobile ? 0 : "100%",
           px: mobile ? 1 : 2,
-          color: selected ? "primary.main" : "text.secondary",
+          color: selected ? "primary.text" : "text.secondary",
           bgcolor: selected ? "action.selected" : "transparent",
           "&:hover": { bgcolor: "action.hover" },
           "& .MuiButton-startIcon": {
@@ -121,24 +197,29 @@ export default function AppShell({
           <Box sx={{ display: { xs: "block", md: "none" } }}>
             <Brand compact />
           </Box>
-          <Box
-            component="label"
+          <Button
+            type="button"
+            aria-label="Search trips and members"
+            aria-keyshortcuts="Control+K Meta+K"
+            onClick={() => setSearchOpen(true)}
             sx={{
               display: { xs: "none", sm: "flex" },
               alignItems: "center",
               gap: 1,
               px: 1.5,
-              minHeight: 40,
+              minHeight: 44,
               flex: 1,
               maxWidth: 480,
               borderRadius: 2,
               border: 1,
-              borderColor: "divider",
+              borderColor: "text.secondary",
               color: "text.secondary",
+              textAlign: "left",
+              justifyContent: "flex-start",
             }}
           >
             <SearchRoundedIcon fontSize="small" aria-hidden="true" />
-            <Typography variant="body2">Search coming soon</Typography>
+            <Typography variant="body2">Search trips and members</Typography>
             <Box
               component="kbd"
               sx={{
@@ -154,9 +235,16 @@ export default function AppShell({
             >
               Ctrl K
             </Box>
-          </Box>
+          </Button>
           <Box sx={{ flex: 1, display: { xs: "block", sm: "none" } }} />
           <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, ml: "auto" }}>
+            <IconButton
+              aria-label="Search trips and members"
+              onClick={() => setSearchOpen(true)}
+              sx={{ display: { xs: "inline-flex", sm: "none" } }}
+            >
+              <SearchRoundedIcon aria-hidden="true" />
+            </IconButton>
             <ThemeToggle mode={themeMode} onToggle={onThemeToggle} />
             {user ? (
               <>
@@ -177,6 +265,7 @@ export default function AppShell({
                   anchorEl={menuAnchor}
                   open={Boolean(menuAnchor)}
                   onClose={() => setMenuAnchor(null)}
+                  transitionDuration={180}
                   anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
                   transformOrigin={{ vertical: "top", horizontal: "right" }}
                 >
@@ -281,6 +370,96 @@ export default function AppShell({
           {navigation.map((item) => navItem(item, true))}
         </Box>
       )}
+      <Dialog
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        fullWidth
+        maxWidth="sm"
+        transitionDuration={180}
+        aria-labelledby="global-search-title"
+        aria-modal="true"
+        sx={{
+          "& .MuiDialog-container": {
+            alignItems: mobile ? "flex-end" : "center",
+          },
+          "& .MuiDialog-paper": {
+            width: mobile ? "100%" : undefined,
+            maxHeight: mobile ? "90dvh" : undefined,
+            m: mobile ? 0 : undefined,
+            borderRadius: mobile ? "16px 16px 0 0" : undefined,
+          },
+        }}
+      >
+        <DialogTitle id="global-search-title">Search trips and members</DialogTitle>
+        <DialogContent>
+          <TextField
+            autoFocus
+            label="Search"
+            placeholder="Trip, destination, or member"
+            inputProps={{
+              "aria-controls": "global-search-results",
+              "aria-autocomplete": "list",
+            }}
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown" && searchResults.length) {
+                event.preventDefault();
+                setActiveSelection({
+                  query: searchQuery,
+                  index: Math.min(activeResult + 1, searchResults.length - 1),
+                });
+              }
+              if (event.key === "ArrowUp" && searchResults.length) {
+                event.preventDefault();
+                setActiveSelection({
+                  query: searchQuery,
+                  index: Math.max(activeResult - 1, 0),
+                });
+              }
+              if (event.key === "Enter" && searchResults[activeResult]) {
+                event.preventDefault();
+                openResult(searchResults[activeResult]);
+              }
+            }}
+          />
+          {searchQuery.trim() && searchResults.length === 0 && (
+            <Typography role="status" color="text.secondary" sx={{ py: 3 }}>
+              No matching trips or members.
+            </Typography>
+          )}
+          {searchResults.length > 0 && (
+            <List id="global-search-results" aria-label="Search results" role="listbox" sx={{ px: 0, py: 1 }}>
+              {searchResults.map((result, index) => (
+                <ListItemButton
+                  key={result.id}
+                  role="option"
+                  aria-selected={index === activeResult}
+                  selected={index === activeResult}
+                  onMouseEnter={() =>
+                    setActiveSelection({ query: searchQuery, index })
+                  }
+                  onClick={() => openResult(result)}
+                  sx={{ minHeight: 52, borderRadius: 1.5 }}
+                >
+                  <ListItemText
+                    primary={result.title}
+                    secondary={result.subtitle}
+                  />
+                  <Typography variant="caption" color="text.secondary">
+                    {result.type}
+                  </Typography>
+                </ListItemButton>
+              ))}
+            </List>
+          )}
+          {!searchQuery.trim() && (
+            <Typography color="text.secondary" sx={{ py: 2 }}>
+              Search your trips and their members.
+            </Typography>
+          )}
+        </DialogContent>
+      </Dialog>
     </Box>
   );
 }

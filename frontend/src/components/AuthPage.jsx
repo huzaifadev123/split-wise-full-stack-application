@@ -522,7 +522,7 @@ export default function AuthPage({
                     JPEG, PNG, WebP, or AVIF · max 1 MB
                   </Typography>
                   {pictureError && (
-                    <Typography role="alert" variant="caption" color="error">
+                    <Typography role="alert" variant="caption" color="error.dark">
                       {pictureError}
                     </Typography>
                   )}

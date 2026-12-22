@@ -7,7 +7,12 @@ export default function CategoryChip({ label, selected = false, ...props }) {
       label={label}
       variant={selected ? "filled" : "outlined"}
       color={selected ? "primary" : "default"}
-      sx={{ minHeight: 40, borderRadius: 999, fontWeight: 600 }}
+      sx={{
+        minHeight: 44,
+        borderRadius: 999,
+        fontWeight: 600,
+        ...(!selected && { borderColor: "text.secondary" }),
+      }}
       {...props}
     />
   );

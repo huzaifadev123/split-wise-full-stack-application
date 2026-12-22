@@ -4,3 +4,13 @@ export function getBalanceWidth(value, maximum) {
   if (limit === 0 || amount === 0) return 0;
   return Math.min(100, Math.round((amount / limit) * 10000) / 100);
 }
+
+export function getBalanceBarProps(label, value, maximum) {
+  return {
+    role: "progressbar",
+    ariaLabel: `${label} contribution`,
+    ariaValueMin: 0,
+    ariaValueMax: 100,
+    ariaValueNow: getBalanceWidth(value, maximum),
+  };
+}
