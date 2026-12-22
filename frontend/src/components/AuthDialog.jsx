@@ -44,8 +44,8 @@ export default function AuthDialog({
   const handlePicture = (event) => {
     const file = event.target.files?.[0] || null;
     setPictureError("");
-    if (file && file.size > 5 * 1024 * 1024) {
-      setPictureError("Choose an image smaller than 5 MB.");
+    if (file && file.size > 1 * 1024 * 1024) {
+      setPictureError("Choose an image smaller than 1 MB.");
       event.target.value = "";
       return;
     }
@@ -214,7 +214,7 @@ export default function AuthDialog({
                   />
                 </Button>
                 <Typography variant="caption" color="text.secondary">
-                  Optional · JPEG, PNG, WebP, or AVIF · max 5 MB
+                  Optional · JPEG, PNG, WebP, or AVIF · max 1 MB
                 </Typography>
                 {picture && (
                   <Box className="selected-file">
