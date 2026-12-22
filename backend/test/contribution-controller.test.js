@@ -79,7 +79,7 @@ test("manager can record a cent-accurate contribution for a trip member", async 
   assert.equal(response.body.contribution.amount, 12.35);
 });
 
-test("trip members cannot record contributions unless their role allows it", async () => {
+test("trip members can record contributions for themselves", async () => {
   const ownerId = id();
   const memberId = id();
   const tripId = id();
@@ -93,9 +93,11 @@ test("trip members cannot record contributions unless their role allows it", asy
       { userId: memberId, role: "member" },
     ],
   });
-  Contribution.create = async () => {
-    assert.fail("Members with read-only access must not create records.");
-  };
+  Contribution.create = async (value) => ({
+    _id: id(),
+    ...value,
+    createdAt: new Date("2026-12-21T00:00:00.000Z"),
+  });
   const response = createResponse();
 
   try {
@@ -115,8 +117,7 @@ test("trip members cannot record contributions unless their role allows it", asy
     Contribution.create = originalCreate;
   }
 
-  assert.equal(response.statusCode, 403);
-  assert.equal(response.body.error, "You cannot record contributions for this trip.");
+  assert.equal(response.statusCode, 201);
 });
 
 test("contribution validation rejects precision beyond currency minor units", async () => {
@@ -218,7 +219,7 @@ test("trip members can view history and totals grouped by member", async () => {
 
   assert.equal(response.statusCode, 200);
   assert.equal(response.body.currency, "INR");
-  assert.equal(response.body.canRecord, false);
+  assert.equal(response.body.canRecord, true);
   assert.equal(response.body.members.find((item) => item.id === memberId).total, 13);
   assert.equal(response.body.members.find((item) => item.id === ownerId).total, 0);
   assert.equal(response.body.contributions.length, 2);

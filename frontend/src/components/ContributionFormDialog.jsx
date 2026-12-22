@@ -14,6 +14,12 @@ import Modal from "./ui/Modal.jsx";
 const categories = ["Food", "Transport", "Lodging", "Activity", "Other"];
 const amountPattern = /^\d+(?:\.\d{1,2})?$/;
 
+function todayLocal() {
+  const now = new Date();
+  const offset = now.getTimezoneOffset() * 60_000;
+  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+}
+
 function memberLabel(member) {
   return member.fullName || member.username || "Trip member";
 }
@@ -26,9 +32,12 @@ export default function ContributionFormDialog({
   members,
   currency,
   saving,
+  currentUserId,
+  canSelectAnyMember,
 }) {
   const [member, setMember] = useState(null);
   const [amount, setAmount] = useState("");
+  const [date, setDate] = useState(todayLocal);
   const [note, setNote] = useState("");
   const [category, setCategory] = useState("");
   const [memberQuery, setMemberQuery] = useState("");
@@ -39,11 +48,16 @@ export default function ContributionFormDialog({
       `${item.fullName} ${item.username}`.toLowerCase().includes(query),
     );
   }, [memberQuery, members]);
+  const selfMember = members.find((item) => item.id === currentUserId);
+  const selectedMember = canSelectAnyMember ? member : selfMember;
 
   const submit = async (event) => {
     event.preventDefault();
     const nextErrors = {};
-    if (!member) nextErrors.member = "Choose a trip member.";
+    if (!selectedMember) nextErrors.member = "Your account is not available as a trip member.";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      nextErrors.date = "Choose a valid contribution date.";
+    }
     if (
       !amountPattern.test(amount) ||
       Number(amount) < 0.01 ||
@@ -61,10 +75,11 @@ export default function ContributionFormDialog({
     if (Object.keys(nextErrors).length > 0) return;
 
     const saved = await onSubmit({
-      memberId: member.id,
+      memberId: selectedMember.id,
       amount: Number(amount),
+      date,
       note: fullNote,
-      member,
+      member: selectedMember,
     });
     if (saved) {
       setAmount("");
@@ -85,27 +100,50 @@ export default function ContributionFormDialog({
     >
       <Box component="form" onSubmit={submit} noValidate>
         <Stack spacing={2.25}>
-          <Autocomplete
-            options={filteredMembers}
-            value={member}
-            inputValue={memberQuery}
-            onInputChange={(_event, value) => setMemberQuery(value)}
-            onChange={(_event, value) => {
-              setMember(value);
-              setErrors((current) => ({ ...current, member: "" }));
+          {canSelectAnyMember ? (
+            <Autocomplete
+              options={filteredMembers}
+              value={member}
+              inputValue={memberQuery}
+              onInputChange={(_event, value) => setMemberQuery(value)}
+              onChange={(_event, value) => {
+                setMember(value);
+                setErrors((current) => ({ ...current, member: "" }));
+              }}
+              getOptionLabel={memberLabel}
+              isOptionEqualToValue={(option, value) => option.id === value.id}
+              disabled={saving}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Contribution for"
+                  required
+                  error={Boolean(errors.member)}
+                  helperText={errors.member || "Owner and manager can choose any member."}
+                />
+              )}
+            />
+          ) : (
+            <TextField
+              label="Contribution for"
+              value={memberLabel(selfMember || {})}
+              helperText="Your role can only record contributions for your own account."
+              disabled
+              error={Boolean(errors.member)}
+            />
+          )}
+          <FormField
+            id="contribution-date"
+            label="Contribution date"
+            type="date"
+            value={date}
+            onChange={(event) => {
+              setDate(event.target.value);
+              setErrors((current) => ({ ...current, date: "" }));
             }}
-            getOptionLabel={memberLabel}
-            isOptionEqualToValue={(option, value) => option.id === value.id}
-            disabled={saving}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Trip member"
-                required
-                error={Boolean(errors.member)}
-                helperText={errors.member}
-              />
-            )}
+            error={errors.date}
+            required
+            slotProps={{ inputLabel: { shrink: true } }}
           />
           <FormField
             id="contribution-amount"

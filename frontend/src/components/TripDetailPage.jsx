@@ -56,6 +56,10 @@ function dayLabel(value) {
   });
 }
 
+function contributionDate(contribution) {
+  return contribution.date || new Date(contribution.createdAt).toISOString().slice(0, 10);
+}
+
 function relativeTime(value) {
   const milliseconds = Date.now() - new Date(value).getTime();
   const minutes = Math.round(milliseconds / 60_000);
@@ -109,8 +113,7 @@ export default function TripDetailPage({
   const [requestError, setRequestError] = useState(null);
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [memberFilter, setMemberFilter] = useState("");
-  const [startFilter, setStartFilter] = useState("");
-  const [endFilter, setEndFilter] = useState("");
+  const [dateFilter, setDateFilter] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   const [settleOpen, setSettleOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -169,20 +172,19 @@ export default function TripDetailPage({
     const filtered = (data?.contributions || []).filter((contribution) => {
       const matchesMember =
         !memberFilter || contribution.member.id === memberFilter;
-      const date = new Date(contribution.createdAt).toISOString().slice(0, 10);
-      const matchesStart = !startFilter || date >= startFilter;
-      const matchesEnd = !endFilter || date <= endFilter;
-      return matchesMember && matchesStart && matchesEnd;
+      const date = contributionDate(contribution);
+      const matchesDate = !dateFilter || date === dateFilter;
+      return matchesMember && matchesDate;
     });
     const groups = new Map();
     for (const contribution of filtered) {
-      const key = new Date(contribution.createdAt).toISOString().slice(0, 10);
+      const key = contributionDate(contribution);
       groups.set(key, [...(groups.get(key) || []), contribution]);
     }
     return [...groups.entries()].sort(([first], [second]) =>
       second.localeCompare(first),
     );
-  }, [data?.contributions, endFilter, memberFilter, startFilter]);
+  }, [data?.contributions, dateFilter, memberFilter]);
 
   const categorizedTotals = useMemo(() => {
     const totals = new Map();
@@ -201,6 +203,7 @@ export default function TripDetailPage({
   const canRecord = data?.canRecord ?? canRole(trip?.currentUserRole, "recordContribution");
   const canInvite = canRole(trip?.currentUserRole, "inviteMember");
   const canEdit = canRole(trip?.currentUserRole, "editTrip");
+  const canSelectAnyMember = ["owner", "manager"].includes(trip?.currentUserRole);
 
   const recordContribution = async (values) => {
     if (!trip || !data) return false;
@@ -220,6 +223,7 @@ export default function TripDetailPage({
       },
       amount: values.amount,
       note: values.note,
+      date: values.date,
       createdAt: new Date().toISOString(),
     };
     const previous = data;
@@ -248,6 +252,7 @@ export default function TripDetailPage({
         body: JSON.stringify({
           memberId: values.memberId,
           amount: values.amount,
+          date: values.date,
           note: values.note,
         }),
       });
@@ -508,17 +513,10 @@ export default function TripDetailPage({
               ))}
             </TextField>
             <TextField
-              label="From"
+              label="Contribution date"
               type="date"
-              value={startFilter}
-              onChange={(event) => setStartFilter(event.target.value)}
-              slotProps={{ inputLabel: { shrink: true } }}
-            />
-            <TextField
-              label="To"
-              type="date"
-              value={endFilter}
-              onChange={(event) => setEndFilter(event.target.value)}
+              value={dateFilter}
+              onChange={(event) => setDateFilter(event.target.value)}
               slotProps={{ inputLabel: { shrink: true } }}
             />
             {canRecord && (
@@ -744,6 +742,8 @@ export default function TripDetailPage({
         members={members}
         currency={trip.currency}
         saving={saving}
+        currentUserId={user?.id}
+        canSelectAnyMember={canSelectAnyMember}
       />
       <Modal
         open={settleOpen}

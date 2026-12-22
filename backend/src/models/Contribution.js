@@ -25,6 +25,11 @@ const contributionSchema = new mongoose.Schema(
       max: 100_000_000_000,
       validate: Number.isSafeInteger,
     },
+    contributionDate: {
+      type: Date,
+      required: true,
+      default: Date.now,
+    },
     note: {
       type: String,
       trim: true,

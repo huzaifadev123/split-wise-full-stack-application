@@ -33,6 +33,6 @@ test("role permissions match the trip actions supported by the UI", () => {
   assert.equal(canRole("manager", "inviteMember"), true);
   assert.equal(canRole("manager", "changeRoles"), false);
   assert.equal(canRole("treasurer", "recordContribution"), true);
-  assert.equal(canRole("member", "recordContribution"), false);
+  assert.equal(canRole("member", "recordContribution"), true);
   assert.equal(canRole("unknown", "recordContribution"), false);
 });

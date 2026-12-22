@@ -29,7 +29,7 @@ export const rolePermissions = {
     inviteMember: false,
     changeRoles: false,
     removeMember: false,
-    recordContribution: false,
+    recordContribution: true,
   },
 };
 

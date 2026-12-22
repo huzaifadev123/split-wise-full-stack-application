@@ -56,12 +56,13 @@ updates can roll back and surface request errors.
 | Invite members | Yes | Yes | No | No |
 | Change roles | Yes | No | No | No |
 | Remove members | Yes* | Yes** | No | No |
-| Record contributions | Yes | Yes | Yes | No |
+| Record contributions | Yes | Yes | Yes (self only) | Yes (self only) |
 | View trip and contribution summary | Yes | Yes | Yes | Yes |
 
 `*` Owners cannot remove another owner. `**` Managers cannot remove owners or
 other managers. Trip deletion requires typing the exact trip name. Contributions
-are append-only, so the UI provides no delete action.
+are append-only, so the UI provides no delete action. Owners and managers can
+record for any member; treasurers and members can record only for themselves.
 
 ## Existing API limitations
 
@@ -74,6 +75,9 @@ are append-only, so the UI provides no delete action.
 - The current API has no trip archive, contribution-delete, invitation
   resend/cancel, email-change, or direct password-change endpoints. The UI does
   not invent these operations; password updates use the existing reset flow.
+- Contributions now accept an additive date-only field. The UI defaults it to
+  the user’s local today and the API falls back to the server date for older
+  clients or historical records.
 - Profile photos continue through the existing multipart profile update and
   Cloudinary flow; the UI enforces the backend's 1 MB upload limit.
 

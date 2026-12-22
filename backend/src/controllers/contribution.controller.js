@@ -37,7 +37,23 @@ const contributionBodySchema = z.strictObject({
     .trim()
     .max(500, { error: "Note must be 500 characters or fewer." })
     .default(""),
+  date: z
+    .string({ error: "Choose a valid contribution date." })
+    .regex(/^\d{4}-\d{2}-\d{2}$/, {
+      error: "Choose a valid contribution date.",
+    })
+    .refine((value) => {
+      const date = new Date(`${value}T00:00:00.000Z`);
+      return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+    }, { error: "Choose a valid contribution date." })
+    .transform((value) => new Date(`${value}T00:00:00.000Z`))
+    .optional(),
 });
+
+function dateOnly(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
+}
 
 function referenceId(reference) {
   if (!reference) return "";
@@ -73,6 +89,7 @@ function publicContribution(contribution) {
     },
     amount: contribution.amountMinorUnits / 100,
     note: contribution.note,
+    date: dateOnly(contribution.contributionDate || contribution.createdAt),
     createdAt: contribution.createdAt,
   };
 }
@@ -136,7 +153,7 @@ export async function getTripContributions(request, response, next) {
 
     return response.status(200).json({
       currency: trip.currency,
-      canRecord: ["owner", "manager", "treasurer"].includes(
+      canRecord: ["owner", "manager", "treasurer", "member"].includes(
         roleFor(trip, request.auth.userId),
       ),
       members: members.map((member) => ({
@@ -173,7 +190,7 @@ export async function createTripContribution(request, response, next) {
       return response.status(404).json({ error: "Trip not found." });
     }
     if (
-      !["owner", "manager", "treasurer"].includes(
+      !["owner", "manager", "treasurer", "member"].includes(
         roleFor(trip, request.auth.userId),
       )
     ) {
@@ -183,6 +200,17 @@ export async function createTripContribution(request, response, next) {
     }
 
     const memberId = value.memberId;
+    const recorderRole = roleFor(trip, request.auth.userId);
+    if (
+      recorderRole !== "owner" &&
+      recorderRole !== "manager" &&
+      memberId !== request.auth.userId
+    ) {
+      return response.status(403).json({
+        error: "Treasurers and members can only record contributions for themselves.",
+      });
+    }
+
     const isMember =
       memberId === referenceId(trip.createdBy) ||
       trip.members?.some(
@@ -201,6 +229,7 @@ export async function createTripContribution(request, response, next) {
       recordedBy: request.auth.userId,
       amountMinorUnits: Math.round(value.amount * 100),
       note: value.note,
+      contributionDate: value.date || new Date(),
     });
 
     return response.status(201).json({
