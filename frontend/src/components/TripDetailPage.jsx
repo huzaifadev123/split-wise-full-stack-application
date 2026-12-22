@@ -32,6 +32,7 @@ import PageHeader from "./ui/PageHeader.jsx";
 import RoleBadge from "./ui/RoleBadge.jsx";
 import Tabs from "./ui/Tabs.jsx";
 import ContributionFormDialog from "./ContributionFormDialog.jsx";
+import TripMembersPanel from "./TripMembersPanel.jsx";
 import { apiRequest, getErrorMessage } from "../api/client.js";
 import { roundMoney } from "./ui/money-utils.js";
 import { canRole } from "./ui/role-permissions.js";
@@ -92,15 +93,15 @@ export default function TripDetailPage({
   token,
   user,
   onEditTrip,
-  onInviteMember,
   onContributionsChanged,
+  onTripUpdated,
   notify,
 }) {
   const { tripId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   const trip = trips.find((item) => item.id === tripId);
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState(() => location.state?.initialTab || "overview");
   const [remoteResult, setRemoteResult] = useState(null);
   const [localResult, setLocalResult] = useState(null);
   const [requestError, setRequestError] = useState(null);
@@ -312,7 +313,7 @@ export default function TripDetailPage({
               {canInvite && (
                 <Button
                   startIcon={<GroupAddOutlinedIcon aria-hidden="true" />}
-                  onClick={() => onInviteMember(trip)}
+                  onClick={() => setTab("members")}
                 >
                   Invite member
                 </Button>
@@ -618,12 +619,13 @@ export default function TripDetailPage({
       )}
 
       {data && tab === "members" && (
-        <Paper variant="outlined" sx={{ borderRadius: 3 }}>
-          <EmptyState
-            title="Members"
-            description="Member management will be available in the next redesign phase."
-          />
-        </Paper>
+        <TripMembersPanel
+          key={trip.id}
+          trip={trip}
+          token={token}
+          notify={notify}
+          onTripUpdated={onTripUpdated}
+        />
       )}
       {data && tab === "settings" && (
         <Paper variant="outlined" sx={{ borderRadius: 3 }}>
@@ -686,15 +688,6 @@ export default function TripDetailPage({
         />
       </Modal>
 
-      {canInvite && (
-        <Button
-          aria-label="Invite member"
-          sx={{ display: "none" }}
-          onClick={() => onInviteMember(trip)}
-        >
-          Invite
-        </Button>
-      )}
     </Box>
   );
 }

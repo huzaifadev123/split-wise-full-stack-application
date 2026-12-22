@@ -228,7 +228,6 @@ export default function DashboardPage({
   onCreateTrip,
   onEditTrip,
   onDeleteTrip,
-  onManageMembers,
 }) {
   const [query, setQuery] = useState("");
   const [ownership, setOwnership] = useState("all");
@@ -239,6 +238,8 @@ export default function DashboardPage({
   const navigate = useNavigate();
   const openContribution = (trip) =>
     navigate(`/trips/${trip.id}`, { state: { openContributionForm: true } });
+  const openMembers = (trip) =>
+    navigate(`/trips/${trip.id}`, { state: { initialTab: "members" } });
 
   const tripIds = trips.map((trip) => trip.id).sort().join(",");
   const fetchKey = `${token}:${tripIds}:${contributionsVersion}`;
@@ -628,7 +629,7 @@ export default function DashboardPage({
                         contributionData={result?.data}
                         onEditTrip={onEditTrip}
                         onDeleteTrip={onDeleteTrip}
-                        onManageMembers={onManageMembers}
+                        onManageMembers={openMembers}
                         onViewContributions={openContribution}
                       />
                     </Box>

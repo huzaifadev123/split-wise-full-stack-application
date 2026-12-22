@@ -13,6 +13,7 @@ import DeleteTripDialog from "./components/DeleteTripDialog.jsx";
 import LandingPage from "./components/LandingPage.jsx";
 import DashboardPage from "./components/DashboardPage.jsx";
 import TripDetailPage from "./components/TripDetailPage.jsx";
+import InvitationsPage from "./components/InvitationsPage.jsx";
 import ProfileDialog from "./components/ProfileDialog.jsx";
 import TripMembersDialog from "./components/TripMembersDialog.jsx";
 import TripContributionsDialog from "./components/TripContributionsDialog.jsx";
@@ -300,6 +301,10 @@ function App() {
 
  const handleInvitationResponse = async (invitationId, decision) => {
    setInvitationBusyId(invitationId);
+   const previousInvitations = invitations;
+   setInvitations((current) =>
+     current.filter((invitation) => invitation.id !== invitationId),
+   );
    try {
      await apiRequest(`/api/trips/invitations/${invitationId}/respond`, {
        method: "POST",
@@ -311,6 +316,7 @@ function App() {
      );
      await loadTrips(token);
    } catch (error) {
+     setInvitations(previousInvitations);
      notify(getErrorMessage(error), "error");
    } finally {
      setInvitationBusyId("");
@@ -647,7 +653,6 @@ function App() {
                  onCreateTrip={openCreateTrip}
                  onEditTrip={openEditTrip}
                  onDeleteTrip={setDeletingTrip}
-                 onManageMembers={openMemberManager}
                />
              ) : loadingSession ? (
                <RoutePlaceholder
@@ -672,7 +677,7 @@ function App() {
                  token={token}
                  user={user}
                  onEditTrip={openEditTrip}
-                 onInviteMember={openMemberManager}
+                 onTripUpdated={() => loadTrips(token)}
                  onContributionsChanged={() =>
                    setContributionsVersion((version) => version + 1)
                  }
@@ -689,10 +694,21 @@ function App() {
          <Route
            path="/invitations"
            element={
-             <RoutePlaceholder
-               title="Invitations"
-               description="Invitations to join trips will appear here."
-             />
+             user ? (
+               <InvitationsPage
+                 invitations={invitations}
+                 loading={tripsLoading}
+                 error={tripsError}
+                 busyId={invitationBusyId}
+                 onRespond={handleInvitationResponse}
+                 onRetry={() => loadTrips(token)}
+               />
+             ) : (
+               <RoutePlaceholder
+                 title="Sign in to view invitations"
+                 description="Invitations to join trips are available after you sign in."
+               />
+             )
            }
          />
          <Route
