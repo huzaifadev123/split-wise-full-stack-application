@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -229,7 +229,6 @@ export default function DashboardPage({
   onEditTrip,
   onDeleteTrip,
   onManageMembers,
-  onViewContributions,
 }) {
   const [query, setQuery] = useState("");
   const [ownership, setOwnership] = useState("all");
@@ -237,6 +236,9 @@ export default function DashboardPage({
   const [selectedTripId, setSelectedTripId] = useState("");
   const [contributionResults, setContributionResults] = useState({});
   const [loadedKey, setLoadedKey] = useState("");
+  const navigate = useNavigate();
+  const openContribution = (trip) =>
+    navigate(`/trips/${trip.id}`, { state: { openContributionForm: true } });
 
   const tripIds = trips.map((trip) => trip.id).sort().join(",");
   const fetchKey = `${token}:${tripIds}:${contributionsVersion}`;
@@ -488,7 +490,7 @@ export default function DashboardPage({
           <Button
             variant="outlined"
             startIcon={<PaymentsOutlinedIcon aria-hidden="true" />}
-            onClick={() => selectedTrip && onViewContributions(selectedTrip)}
+            onClick={() => selectedTrip && openContribution(selectedTrip)}
             disabled={!selectedTrip}
             sx={{
               minHeight: 48,
@@ -627,7 +629,7 @@ export default function DashboardPage({
                         onEditTrip={onEditTrip}
                         onDeleteTrip={onDeleteTrip}
                         onManageMembers={onManageMembers}
-                        onViewContributions={onViewContributions}
+                        onViewContributions={openContribution}
                       />
                     </Box>
                   );

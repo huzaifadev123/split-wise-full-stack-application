@@ -12,6 +12,7 @@ import CreateTripDialog from "./components/CreateTripDialog.jsx";
 import DeleteTripDialog from "./components/DeleteTripDialog.jsx";
 import LandingPage from "./components/LandingPage.jsx";
 import DashboardPage from "./components/DashboardPage.jsx";
+import TripDetailPage from "./components/TripDetailPage.jsx";
 import ProfileDialog from "./components/ProfileDialog.jsx";
 import TripMembersDialog from "./components/TripMembersDialog.jsx";
 import TripContributionsDialog from "./components/TripContributionsDialog.jsx";
@@ -647,7 +648,6 @@ function App() {
                  onEditTrip={openEditTrip}
                  onDeleteTrip={setDeletingTrip}
                  onManageMembers={openMemberManager}
-                 onViewContributions={openTripContributions}
                />
              ) : loadingSession ? (
                <RoutePlaceholder
@@ -665,10 +665,25 @@ function App() {
          <Route
            path="/trips/:tripId"
            element={
-             <RoutePlaceholder
-               title="Trip details"
-               description="Your trip overview, contributions, and members will appear here."
-             />
+             user ? (
+               <TripDetailPage
+                 trips={trips}
+                 tripsLoading={tripsLoading || loadingSession}
+                 token={token}
+                 user={user}
+                 onEditTrip={openEditTrip}
+                 onInviteMember={openMemberManager}
+                 onContributionsChanged={() =>
+                   setContributionsVersion((version) => version + 1)
+                 }
+                 notify={notify}
+               />
+             ) : (
+               <RoutePlaceholder
+                 title="Sign in to view this trip"
+                 description="Trip details are available to invited members."
+               />
+             )
            }
          />
          <Route

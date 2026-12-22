@@ -311,7 +311,7 @@ export default function AuthPage({
           <Box sx={{ display: { xs: "block", md: "none" } }}>
             <Brand compact />
           </Box>
-          <Box sx={{ display: { xs: "block", md: "none" } }}>
+          <Box sx={{ ml: "auto" }}>
             <ThemeToggle mode={themeMode} onToggle={onThemeToggle} />
           </Box>
         </Box>

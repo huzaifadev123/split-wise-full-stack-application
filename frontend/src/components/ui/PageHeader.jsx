@@ -1,7 +1,12 @@
 import { Box, Typography } from "@mui/material";
 
 // Give routed pages a shared heading, description, and action slot.
-export default function PageHeader({ title, description, action }) {
+export default function PageHeader({
+  title,
+  description,
+  action,
+  headingComponent = "h1",
+}) {
   return (
     <Box
       sx={{
@@ -14,7 +19,7 @@ export default function PageHeader({ title, description, action }) {
       }}
     >
       <Box sx={{ minWidth: 0 }}>
-        <Typography component="h1" variant="h1">
+        <Typography component={headingComponent} variant="h1">
           {title}
         </Typography>
         {description && (
