@@ -28,10 +28,11 @@ export default function LandingPage({
   onRespondToInvitation,
   onManageMembers,
   onViewContributions,
+  hideHeader = false,
 }) {
   return (
     <Box className="app-shell">
-      <Box component="header" className="topbar">
+      {!hideHeader && <Box component="header" className="topbar">
         <Brand />
         <Box className="topbar__actions">
           {loadingSession ? (
@@ -70,9 +71,9 @@ export default function LandingPage({
             </>
           )}
         </Box>
-      </Box>
+      </Box>}
 
-      <Box component="main" className="home-content">
+      <Box component={hideHeader ? "section" : "main"} className="home-content">
         {user ? (
           <>
             <Typography component="h1" variant="h4">

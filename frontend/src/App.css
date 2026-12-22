@@ -83,7 +83,7 @@
 }
 
 .trip-dashboard {
-  width: min(680px, calc(100vw - 32px));
+  width: min(680px, 100%);
   margin-top: 40px;
 }
 

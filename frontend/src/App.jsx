@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Snackbar, ThemeProvider } from "@mui/material";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, CssBaseline, Snackbar, ThemeProvider } from "@mui/material";
+import {
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import AuthDialog from "./components/AuthDialog.jsx";
 import CreateTripDialog from "./components/CreateTripDialog.jsx";
 import DeleteTripDialog from "./components/DeleteTripDialog.jsx";
@@ -7,11 +14,39 @@ import LandingPage from "./components/LandingPage.jsx";
 import ProfileDialog from "./components/ProfileDialog.jsx";
 import TripMembersDialog from "./components/TripMembersDialog.jsx";
 import TripContributionsDialog from "./components/TripContributionsDialog.jsx";
+import AppShell from "./components/ui/AppShell.jsx";
+import RoutePlaceholder from "./components/ui/RoutePlaceholder.jsx";
 import { apiRequest, getErrorMessage, TOKEN_KEY } from "./api/client.js";
-import theme from "./theme.js";
+import { createAppTheme } from "./theme.js";
 import "./App.css";
 
+const COLOR_MODE_KEY = "splitwise.colorMode";
+const authModeByPath = {
+  "/login": "login",
+  "/register": "register",
+  "/forgot-password": "forgot",
+  "/reset-password": "reset",
+};
+const authPathByMode = Object.fromEntries(
+  Object.entries(authModeByPath).map(([path, mode]) => [mode, path]),
+);
+
+function getInitialColorMode() {
+  const savedMode = localStorage.getItem(COLOR_MODE_KEY);
+  if (savedMode === "light" || savedMode === "dark") return savedMode;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
+}
+
 function App() {
+ const navigate = useNavigate();
+ const location = useLocation();
+ const [authModeFallback, setAuthModeFallback] = useState("login");
+ const routeAuthMode = authModeByPath[location.pathname];
+ const currentAuthMode = routeAuthMode || authModeFallback;
+ const [themeMode, setThemeMode] = useState(getInitialColorMode);
+ const theme = useMemo(() => createAppTheme(themeMode), [themeMode]);
  const [user, setUser] = useState(null);
  const [token, setToken] = useState(
    () => sessionStorage.getItem(TOKEN_KEY) || "",
@@ -25,7 +60,6 @@ function App() {
  const [tripsLoading, setTripsLoading] = useState(false);
  const [invitationBusyId, setInvitationBusyId] = useState("");
  const [authOpen, setAuthOpen] = useState(false);
- const [authMode, setAuthMode] = useState("login");
  const [resetEmail, setResetEmail] = useState("");
  const [authBusy, setAuthBusy] = useState(false);
  const [profileOpen, setProfileOpen] = useState(false);
@@ -49,6 +83,21 @@ function App() {
    message: "",
    severity: "success",
  });
+
+ useEffect(() => {
+   if (localStorage.getItem(COLOR_MODE_KEY)) return undefined;
+
+   const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+   const updateMode = (event) => setThemeMode(event.matches ? "dark" : "light");
+   mediaQuery.addEventListener("change", updateMode);
+   return () => mediaQuery.removeEventListener("change", updateMode);
+ }, []);
+
+ const toggleTheme = () => {
+   const nextMode = themeMode === "dark" ? "light" : "dark";
+   localStorage.setItem(COLOR_MODE_KEY, nextMode);
+   setThemeMode(nextMode);
+ };
 
  const notify = useCallback(
    (message, severity = "success") =>
@@ -144,25 +193,33 @@ function App() {
  }, [loadTripNotifications, token]);
 
  const openAuth = (mode) => {
-   setAuthMode(mode);
+   setAuthModeFallback(mode);
    setAuthOpen(true);
+   navigate(authPathByMode[mode] || "/login");
+ };
+
+ const handleAuthModeChange = (mode) => {
+   setAuthModeFallback(mode);
+   setAuthOpen(true);
+   navigate(authPathByMode[mode] || "/login");
  };
 
  const handleAuthSubmit = async (values) => {
    setAuthBusy(true);
    try {
-     if (authMode === "forgot") {
+     if (currentAuthMode === "forgot") {
        await apiRequest("/api/auth/forgot-password", {
          method: "POST",
          body: JSON.stringify({ email: values.email }),
        });
        setResetEmail(values.email);
-       setAuthMode("reset");
+       setAuthModeFallback("reset");
+       navigate("/reset-password");
        notify("If that account exists, reset instructions are ready.");
        return;
      }
 
-     if (authMode === "reset") {
+     if (currentAuthMode === "reset") {
        await apiRequest("/api/auth/reset-password", {
          method: "POST",
          body: JSON.stringify({
@@ -171,13 +228,14 @@ function App() {
            newPassword: values.newPassword,
          }),
        });
-       setAuthMode("login");
+       setAuthModeFallback("login");
+       navigate("/login");
        notify("Password reset. Sign in with your new password.");
        return;
      }
 
      let result;
-     if (authMode === "register") {
+     if (currentAuthMode === "register") {
        const body = new FormData();
        body.set("fullName", values.fullName);
        body.set("username", values.username);
@@ -206,6 +264,8 @@ function App() {
      setToken(result.token);
      setUser(result.user);
      setAuthOpen(false);
+     setAuthModeFallback("login");
+     navigate("/dashboard");
      await loadTrips(result.token);
    } catch (error) {
      notify(getErrorMessage(error), "error");
@@ -233,6 +293,7 @@ function App() {
      setMemberData(null);
      setContributionsTripId("");
      setContributionsData(null);
+     navigate("/");
    }
  };
 
@@ -472,35 +533,158 @@ function App() {
 
  return (
    <ThemeProvider theme={theme}>
-     <LandingPage
-       user={user}
-       loadingSession={loadingSession}
-       trips={trips}
-       tripsLoading={tripsLoading}
-       onOpenAuth={openAuth}
-       onOpenProfile={() => setProfileOpen(true)}
-       onLogout={handleLogout}
-       onCreateTrip={openCreateTrip}
-       onEditTrip={openEditTrip}
-       onDeleteTrip={setDeletingTrip}
-       invitations={invitations}
-       rejectionNotifications={rejectionNotifications}
-       onDismissRejectionNotification={(notificationId) =>
-         setRejectionNotifications((current) =>
-           current.filter((notification) => notification.id !== notificationId),
-         )
-       }
-       invitationBusyId={invitationBusyId}
-       onRespondToInvitation={handleInvitationResponse}
-       onManageMembers={openMemberManager}
-       onViewContributions={openTripContributions}
-     />
+     <CssBaseline />
+     <Routes>
+       <Route
+         element={
+           <AppShell
+             user={user}
+             invitationsCount={invitations.length}
+             themeMode={themeMode}
+             onThemeToggle={toggleTheme}
+             onOpenAuth={openAuth}
+             onOpenProfile={() => setProfileOpen(true)}
+             onLogout={handleLogout}
+           />
+         }
+       >
+         <Route
+           path="/"
+           element={
+             <LandingPage
+               user={user}
+               loadingSession={loadingSession}
+               trips={trips}
+               tripsLoading={tripsLoading}
+               onOpenAuth={openAuth}
+               onOpenProfile={() => setProfileOpen(true)}
+               onLogout={handleLogout}
+               onCreateTrip={openCreateTrip}
+               onEditTrip={openEditTrip}
+               onDeleteTrip={setDeletingTrip}
+               invitations={invitations}
+               rejectionNotifications={rejectionNotifications}
+               onDismissRejectionNotification={(notificationId) =>
+                 setRejectionNotifications((current) =>
+                   current.filter(
+                     (notification) => notification.id !== notificationId,
+                   ),
+                 )
+               }
+               invitationBusyId={invitationBusyId}
+               onRespondToInvitation={handleInvitationResponse}
+               onManageMembers={openMemberManager}
+               onViewContributions={openTripContributions}
+               hideHeader
+             />
+           }
+         />
+         <Route
+           path="/dashboard"
+           element={
+             <LandingPage
+               user={user}
+               loadingSession={loadingSession}
+               trips={trips}
+               tripsLoading={tripsLoading}
+               onOpenAuth={openAuth}
+               onOpenProfile={() => setProfileOpen(true)}
+               onLogout={handleLogout}
+               onCreateTrip={openCreateTrip}
+               onEditTrip={openEditTrip}
+               onDeleteTrip={setDeletingTrip}
+               invitations={invitations}
+               rejectionNotifications={rejectionNotifications}
+               onDismissRejectionNotification={(notificationId) =>
+                 setRejectionNotifications((current) =>
+                   current.filter(
+                     (notification) => notification.id !== notificationId,
+                   ),
+                 )
+               }
+               invitationBusyId={invitationBusyId}
+               onRespondToInvitation={handleInvitationResponse}
+               onManageMembers={openMemberManager}
+               onViewContributions={openTripContributions}
+               hideHeader
+             />
+           }
+         />
+         <Route
+           path="/login"
+           element={
+             <RoutePlaceholder
+               title="Welcome back"
+               description="Sign in to continue to your trips."
+             />
+           }
+         />
+         <Route
+           path="/register"
+           element={
+             <RoutePlaceholder
+               title="Create your account"
+               description="Set up your account to start managing shared trips."
+             />
+           }
+         />
+         <Route
+           path="/forgot-password"
+           element={
+             <RoutePlaceholder
+               title="Reset your password"
+               description="Request a secure code to reset your password."
+             />
+           }
+         />
+         <Route
+           path="/reset-password"
+           element={
+             <RoutePlaceholder
+               title="Choose a new password"
+               description="Enter your reset code and a new password."
+             />
+           }
+         />
+         <Route
+           path="/trips/:tripId"
+           element={
+             <RoutePlaceholder
+               title="Trip details"
+               description="Your trip overview, contributions, and members will appear here."
+             />
+           }
+         />
+         <Route
+           path="/invitations"
+           element={
+             <RoutePlaceholder
+               title="Invitations"
+               description="Invitations to join trips will appear here."
+             />
+           }
+         />
+         <Route
+           path="/profile"
+           element={
+             <RoutePlaceholder
+               title="Your profile"
+               description="Manage your personal details and appearance."
+             />
+           }
+         />
+         <Route path="*" element={<Navigate to="/" replace />} />
+       </Route>
+     </Routes>
      <AuthDialog
-       key={authMode}
-       mode={authMode}
-       open={authOpen}
-       onClose={() => setAuthOpen(false)}
-       onModeChange={setAuthMode}
+       key={currentAuthMode}
+       mode={currentAuthMode}
+       open={Boolean(routeAuthMode) || authOpen}
+       onClose={() => {
+         setAuthOpen(false);
+         navigate(user ? "/dashboard" : "/");
+       }}
+       onModeChange={handleAuthModeChange}
        onSubmit={handleAuthSubmit}
        busy={authBusy}
        resetEmail={resetEmail}

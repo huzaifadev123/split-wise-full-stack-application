@@ -1,0 +1,51 @@
+export const tokens = {
+  color: {
+    light: {
+      primary: "#1CC29F",
+      primaryHover: "#17A98A",
+      primaryPressed: "#128C72",
+      danger: "#E5484D",
+      warning: "#F5A524",
+      success: "#17A673",
+      info: "#3B82F6",
+      background: "#F7F9FB",
+      surface: "#FFFFFF",
+      border: "#E6EAF0",
+      text: "#0F172A",
+      secondaryText: "#475569",
+      muted: "#64748B",
+    },
+    dark: {
+      primary: "#1CC29F",
+      primaryHover: "#17A98A",
+      primaryPressed: "#128C72",
+      danger: "#E5484D",
+      warning: "#F5A524",
+      success: "#17A673",
+      info: "#3B82F6",
+      background: "#0B1220",
+      surface: "#111A2B",
+      border: "#1E2A3F",
+      text: "#E6EDF7",
+      secondaryText: "#B0BDD0",
+      muted: "#7C8BA1",
+    },
+  },
+  typography: {
+    fontFamily: '"Inter", "Plus Jakarta Sans", system-ui, sans-serif',
+    display: { fontSize: "2rem", lineHeight: 1.25, fontWeight: 700 },
+    h1: { fontSize: "1.5rem", lineHeight: 4 / 3, fontWeight: 700 },
+    h2: { fontSize: "1.25rem", lineHeight: 1.4, fontWeight: 600 },
+    body: { fontSize: "0.875rem", lineHeight: 22 / 14, fontWeight: 400 },
+    caption: { fontSize: "0.75rem", lineHeight: 4 / 3, fontWeight: 500 },
+  },
+  spacing: [0, 4, 8, 12, 16, 24, 32, 48, 64],
+  radius: { input: 8, card: 12, pill: 999 },
+  shadow: {
+    card: "0 1px 2px rgba(15, 23, 42, 0.06)",
+    raised: "0 8px 24px rgba(15, 23, 42, 0.08)",
+  },
+  focusRing: "0 0 0 2px #1CC29F, 0 0 0 4px #FFFFFF",
+};
+
+export default tokens;
