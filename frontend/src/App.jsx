@@ -7,7 +7,7 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
-import AuthDialog from "./components/AuthDialog.jsx";
+import AuthPage from "./components/AuthPage.jsx";
 import CreateTripDialog from "./components/CreateTripDialog.jsx";
 import DeleteTripDialog from "./components/DeleteTripDialog.jsx";
 import LandingPage from "./components/LandingPage.jsx";
@@ -42,9 +42,8 @@ function getInitialColorMode() {
 function App() {
  const navigate = useNavigate();
  const location = useLocation();
- const [authModeFallback, setAuthModeFallback] = useState("login");
  const routeAuthMode = authModeByPath[location.pathname];
- const currentAuthMode = routeAuthMode || authModeFallback;
+ const currentAuthMode = routeAuthMode || "login";
  const [themeMode, setThemeMode] = useState(getInitialColorMode);
  const theme = useMemo(() => createAppTheme(themeMode), [themeMode]);
  const [user, setUser] = useState(null);
@@ -59,7 +58,6 @@ function App() {
  const [rejectionNotifications, setRejectionNotifications] = useState([]);
  const [tripsLoading, setTripsLoading] = useState(false);
  const [invitationBusyId, setInvitationBusyId] = useState("");
- const [authOpen, setAuthOpen] = useState(false);
  const [resetEmail, setResetEmail] = useState("");
  const [authBusy, setAuthBusy] = useState(false);
  const [profileOpen, setProfileOpen] = useState(false);
@@ -193,27 +191,27 @@ function App() {
  }, [loadTripNotifications, token]);
 
  const openAuth = (mode) => {
-   setAuthModeFallback(mode);
-   setAuthOpen(true);
-   navigate(authPathByMode[mode] || "/login");
- };
-
- const handleAuthModeChange = (mode) => {
-   setAuthModeFallback(mode);
-   setAuthOpen(true);
    navigate(authPathByMode[mode] || "/login");
  };
 
  const handleAuthSubmit = async (values) => {
    setAuthBusy(true);
    try {
+     if (values.resend) {
+       await apiRequest("/api/auth/forgot-password", {
+         method: "POST",
+         body: JSON.stringify({ email: values.email }),
+       });
+       notify("If that account exists, reset instructions are ready.");
+       return;
+     }
+
      if (currentAuthMode === "forgot") {
        await apiRequest("/api/auth/forgot-password", {
          method: "POST",
          body: JSON.stringify({ email: values.email }),
        });
        setResetEmail(values.email);
-       setAuthModeFallback("reset");
        navigate("/reset-password");
        notify("If that account exists, reset instructions are ready.");
        return;
@@ -228,7 +226,6 @@ function App() {
            newPassword: values.newPassword,
          }),
        });
-       setAuthModeFallback("login");
        navigate("/login");
        notify("Password reset. Sign in with your new password.");
        return;
@@ -263,8 +260,6 @@ function App() {
      sessionStorage.setItem(TOKEN_KEY, result.token);
      setToken(result.token);
      setUser(result.user);
-     setAuthOpen(false);
-     setAuthModeFallback("login");
      navigate("/dashboard");
      await loadTrips(result.token);
    } catch (error) {
@@ -536,6 +531,55 @@ function App() {
      <CssBaseline />
      <Routes>
        <Route
+         path="/login"
+         element={
+           <AuthPage
+             mode="login"
+             onSubmit={handleAuthSubmit}
+             busy={authBusy}
+             themeMode={themeMode}
+             onThemeToggle={toggleTheme}
+           />
+         }
+       />
+       <Route
+         path="/register"
+         element={
+           <AuthPage
+             mode="register"
+             onSubmit={handleAuthSubmit}
+             busy={authBusy}
+             themeMode={themeMode}
+             onThemeToggle={toggleTheme}
+           />
+         }
+       />
+       <Route
+         path="/forgot-password"
+         element={
+           <AuthPage
+             mode="forgot"
+             onSubmit={handleAuthSubmit}
+             busy={authBusy}
+             themeMode={themeMode}
+             onThemeToggle={toggleTheme}
+           />
+         }
+       />
+       <Route
+         path="/reset-password"
+         element={
+           <AuthPage
+             mode="reset"
+             onSubmit={handleAuthSubmit}
+             busy={authBusy}
+             resetEmail={resetEmail}
+             themeMode={themeMode}
+             onThemeToggle={toggleTheme}
+           />
+         }
+       />
+       <Route
          element={
            <AppShell
              user={user}
@@ -611,42 +655,6 @@ function App() {
            }
          />
          <Route
-           path="/login"
-           element={
-             <RoutePlaceholder
-               title="Welcome back"
-               description="Sign in to continue to your trips."
-             />
-           }
-         />
-         <Route
-           path="/register"
-           element={
-             <RoutePlaceholder
-               title="Create your account"
-               description="Set up your account to start managing shared trips."
-             />
-           }
-         />
-         <Route
-           path="/forgot-password"
-           element={
-             <RoutePlaceholder
-               title="Reset your password"
-               description="Request a secure code to reset your password."
-             />
-           }
-         />
-         <Route
-           path="/reset-password"
-           element={
-             <RoutePlaceholder
-               title="Choose a new password"
-               description="Enter your reset code and a new password."
-             />
-           }
-         />
-         <Route
            path="/trips/:tripId"
            element={
              <RoutePlaceholder
@@ -675,20 +683,8 @@ function App() {
          />
          <Route path="*" element={<Navigate to="/" replace />} />
        </Route>
+         <Route path="*" element={<Navigate to="/" replace />} />
      </Routes>
-     <AuthDialog
-       key={currentAuthMode}
-       mode={currentAuthMode}
-       open={Boolean(routeAuthMode) || authOpen}
-       onClose={() => {
-         setAuthOpen(false);
-         navigate(user ? "/dashboard" : "/");
-       }}
-       onModeChange={handleAuthModeChange}
-       onSubmit={handleAuthSubmit}
-       busy={authBusy}
-       resetEmail={resetEmail}
-     />
      {profileOpen && user && (
        <ProfileDialog
          key={user.id}
