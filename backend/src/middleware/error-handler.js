@@ -9,7 +9,7 @@ export function errorHandler(error, _request, response, _next) {
 
   if (error.code === "CLOUDINARY_NOT_CONFIGURED") {
     return response.status(503).json({
-      error: "Profile-picture storage is not configured.",
+      error: "Image storage is not configured.",
     });
   }
 
@@ -21,7 +21,7 @@ export function errorHandler(error, _request, response, _next) {
     const message =
       error.http_code === 404
         ? "Cloudinary could not find this cloud. Check CLOUDINARY_CLOUD_NAME."
-        : "Cloudinary could not store the profile picture.";
+        : "Cloudinary could not store the image.";
     return response.status(502).json({ error: message });
   }
 
@@ -34,10 +34,12 @@ export function errorHandler(error, _request, response, _next) {
 
   if (error instanceof multer.MulterError) {
     const status = error.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+    const field = error.field === "profilePicture" ? "Profile picture" : "Image";
+    const size = error.field === "profilePicture" ? "1 MB" : "5 MB";
     const message =
       error.code === "LIMIT_FILE_SIZE"
-        ? "Profile picture must be 5 MB or smaller."
-        : "Invalid profile picture upload.";
+        ? `${field} must be ${size} or smaller.`
+        : "Invalid image upload.";
     return response.status(status).json({ error: message });
   }
 

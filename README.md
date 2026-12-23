@@ -108,8 +108,9 @@ an account and join after accepting an in-app invitation. No invitation email
 is sent.
 
 Contribution records are append-only. A record includes the trip member,
-amount, timestamp, recorder, and an optional note. Amounts are in the trip's
-currency and support up to two decimal places.
+amount, timestamp, recorder, optional note, payment mode, and optional payment
+proof image. Payment mode defaults to online, and amounts support up to two
+decimal places.
 
 ## API overview
 

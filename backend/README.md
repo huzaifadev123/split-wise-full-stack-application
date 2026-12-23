@@ -117,11 +117,13 @@ Contribution routes require `Authorization: Bearer <token>`.
 - `GET /api/trips/:tripId/contributions` returns the trip currency, per-member
   contribution totals, and full contribution history. Any current trip member
   can view these records.
-- `POST /api/trips/:tripId/contributions` records `{ "memberId": "<user id>",
-  "amount": 25.50, "note": "optional" }`. Owners, managers, and treasurers can
-  record a contribution for any current trip member. Amounts use the trip's
-  currency and support up to two decimal places. The server records who entered
-  it and when.
+- `POST /api/trips/:tripId/contributions` records multipart form data with
+  `memberId`, `amount`, `date`, `note`, `paymentMode`, and an optional `image`
+  file. Payment mode defaults to `online`; supported modes are `online`, `cash`,
+  `card`, `bank_transfer`, and `upi`. Images can be JPEG, PNG, WebP, or AVIF up
+  to 5 MB. Owners, managers, treasurers, and members can record contributions;
+  the server still enforces that treasurers and members record only for
+  themselves.
 
 Contribution records are append-only and cannot be edited or deleted. The
 history endpoint also returns totals for each member, including members with

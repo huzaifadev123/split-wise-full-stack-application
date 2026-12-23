@@ -153,6 +153,7 @@ export default function TripDetailPage({
   const [dateFilter, setDateFilter] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   const [settleOpen, setSettleOpen] = useState(false);
+  const [selectedImage, setSelectedImage] = useState(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -264,6 +265,8 @@ export default function TripDetailPage({
       },
       amount: values.amount,
       note: values.note,
+      paymentMode: values.paymentMode,
+      imageUrl: null,
       date: values.date,
       createdAt: new Date().toISOString(),
     };
@@ -287,15 +290,17 @@ export default function TripDetailPage({
     });
 
     try {
+      const body = new FormData();
+      body.set("memberId", values.memberId);
+      body.set("amount", String(values.amount));
+      body.set("date", values.date);
+      body.set("note", values.note || "");
+      body.set("paymentMode", values.paymentMode || "online");
+      if (values.image) body.set("image", values.image);
       const response = await apiRequest(`/api/trips/${tripId}/contributions`, {
         method: "POST",
         token,
-        body: JSON.stringify({
-          memberId: values.memberId,
-          amount: values.amount,
-          date: values.date,
-          note: values.note,
-        }),
+        body,
       });
       setLocalResult((current) => {
         if (current?.tripId !== tripId) return current;
@@ -670,6 +675,47 @@ export default function TripDetailPage({
                                 {tripMember.role}
                               </Typography>
                             )}
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                              sx={{ display: "block", mt: 0.5 }}
+                            >
+                              Payment: {(contribution.paymentMode || "online").replace("_", " ")}
+                            </Typography>
+                            {contribution.imageUrl && (
+                              <Box
+                                component="button"
+                                type="button"
+                                onClick={() => setSelectedImage(contribution.imageUrl)}
+                                aria-label="Open contribution proof image"
+                                sx={{
+                                  display: "block",
+                                  mt: 1,
+                                  p: 0,
+                                  width: 96,
+                                  height: 72,
+                                  borderRadius: 1.5,
+                                  border: 1,
+                                  borderColor: "divider",
+                                  overflow: "hidden",
+                                  cursor: "zoom-in",
+                                  background: "transparent",
+                                  "&:hover": { opacity: 0.85 },
+                                }}
+                              >
+                                <Box
+                                  component="img"
+                                  src={contribution.imageUrl}
+                                  alt="Contribution proof"
+                                  sx={{
+                                    display: "block",
+                                    width: "100%",
+                                    height: "100%",
+                                    objectFit: "cover",
+                                  }}
+                                />
+                              </Box>
+                            )}
                           </Box>
                           <Money
                             value={contribution.amount}
@@ -821,6 +867,28 @@ export default function TripDetailPage({
           transfers={settlementPlan.transfers}
           currency={trip.currency}
         />
+      </Modal>
+
+      <Modal
+        open={Boolean(selectedImage)}
+        title="Contribution proof"
+        onClose={() => setSelectedImage(null)}
+        maxWidth="md"
+      >
+        {selectedImage && (
+          <Box
+            component="img"
+            src={selectedImage}
+            alt="Contribution proof enlarged"
+            sx={{
+              display: "block",
+              width: "100%",
+              maxHeight: "70vh",
+              objectFit: "contain",
+              borderRadius: 1.5,
+            }}
+          />
+        )}
       </Modal>
 
     </Box>

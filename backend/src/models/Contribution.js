@@ -36,6 +36,21 @@ const contributionSchema = new mongoose.Schema(
       maxlength: 500,
       default: "",
     },
+    paymentMode: {
+      type: String,
+      enum: ["online", "cash", "card", "bank_transfer", "upi"],
+      default: "online",
+      required: true,
+    },
+    imageUrl: {
+      type: String,
+      default: null,
+    },
+    imagePublicId: {
+      type: String,
+      default: null,
+      select: false,
+    },
   },
   { timestamps: true },
 );

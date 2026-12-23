@@ -71,13 +71,13 @@ function configureCloudinary() {
   });
 }
 
-export function uploadProfilePicture(buffer) {
+export function uploadImage(buffer, folder) {
   configureCloudinary();
 
   return new Promise((resolve, reject) => {
     const uploadStream = cloudinary.uploader.upload_stream(
       {
-        folder: "split-wise/profile-pictures",
+        folder,
         resource_type: "image",
       },
       (error, result) => {
@@ -100,6 +100,14 @@ export function uploadProfilePicture(buffer) {
 
     uploadStream.end(buffer);
   });
+}
+
+export function uploadProfilePicture(buffer) {
+  return uploadImage(buffer, "split-wise/profile-pictures");
+}
+
+export function uploadContributionImage(buffer) {
+  return uploadImage(buffer, "split-wise/contributions");
 }
 
 export async function deleteProfilePicture(publicId) {

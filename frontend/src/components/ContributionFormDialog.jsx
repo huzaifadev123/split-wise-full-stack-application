@@ -3,6 +3,7 @@ import {
   Autocomplete,
   Box,
   Button,
+  MenuItem,
   Stack,
   TextField,
   Typography,
@@ -12,6 +13,13 @@ import FormField from "./ui/FormField.jsx";
 import Modal from "./ui/Modal.jsx";
 
 const categories = ["Food", "Transport", "Lodging", "Activity", "Other"];
+const paymentModes = [
+  { value: "online", label: "Online" },
+  { value: "cash", label: "Cash" },
+  { value: "card", label: "Card" },
+  { value: "bank_transfer", label: "Bank transfer" },
+  { value: "upi", label: "UPI" },
+];
 const amountPattern = /^\d+(?:\.\d{1,2})?$/;
 
 function todayLocal() {
@@ -40,6 +48,9 @@ export default function ContributionFormDialog({
   const [date, setDate] = useState(todayLocal);
   const [note, setNote] = useState("");
   const [category, setCategory] = useState("");
+  const [paymentMode, setPaymentMode] = useState("online");
+  const [image, setImage] = useState(null);
+  const [imageError, setImageError] = useState("");
   const [memberQuery, setMemberQuery] = useState("");
   const [errors, setErrors] = useState({});
   const filteredMembers = useMemo(() => {
@@ -71,6 +82,11 @@ export default function ContributionFormDialog({
     if (fullNote.length > 500) {
       nextErrors.note = "Category and note must be 500 characters or fewer.";
     }
+    if (image && image.size > 5 * 1024 * 1024) {
+      setImageError("Image must be 5 MB or smaller.");
+      setErrors(nextErrors);
+      return;
+    }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
@@ -79,6 +95,8 @@ export default function ContributionFormDialog({
       amount: Number(amount),
       date,
       note: fullNote,
+      paymentMode,
+      image,
       member: selectedMember,
     });
     if (saved) {
@@ -86,6 +104,9 @@ export default function ContributionFormDialog({
       setNote("");
       setMember(null);
       setCategory("");
+      setPaymentMode("online");
+      setImage(null);
+      setImageError("");
       setErrors({});
     }
   };
@@ -159,6 +180,58 @@ export default function ContributionFormDialog({
             required
             slotProps={{ htmlInput: { maxLength: 13 } }}
           />
+          <TextField
+            select
+            label="Payment mode"
+            value={paymentMode}
+            onChange={(event) => setPaymentMode(event.target.value)}
+            disabled={saving}
+            SelectProps={{ native: false }}
+          >
+            {paymentModes.map((mode) => (
+              <MenuItem key={mode.value} value={mode.value}>
+                {mode.label}
+              </MenuItem>
+            ))}
+          </TextField>
+          <Box>
+            <Button
+              component="label"
+              variant="outlined"
+              disabled={saving}
+            >
+              {image ? "Change image" : "Add image (optional)"}
+              <input
+                hidden
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/avif"
+                onChange={(event) => {
+                  const nextImage = event.target.files?.[0] || null;
+                  setImage(nextImage);
+                  setImageError("");
+                  if (nextImage && nextImage.size > 5 * 1024 * 1024) {
+                    setImageError("Image must be 5 MB or smaller.");
+                  }
+                }}
+              />
+            </Button>
+            {image && (
+              <Button
+                color="inherit"
+                onClick={() => {
+                  setImage(null);
+                  setImageError("");
+                }}
+                disabled={saving}
+                sx={{ ml: 1 }}
+              >
+                Remove
+              </Button>
+            )}
+            <Typography variant="caption" color={imageError ? "error" : "text.secondary"} sx={{ display: "block", mt: 0.75 }}>
+              {imageError || (image ? image.name : "Optional receipt or payment proof, up to 5 MB.")}
+            </Typography>
+          </Box>
           <Box>
             <Typography variant="body2" fontWeight={600} sx={{ mb: 1 }}>
               Category <Typography component="span" variant="caption" color="text.secondary">(optional)</Typography>

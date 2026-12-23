@@ -3,6 +3,9 @@ import Contribution from "../models/Contribution.js";
 import Trip from "../models/Trip.js";
 import { parseWithSchema } from "../utils/zod-validation.js";
 import { tripIdSchema } from "../utils/trip-validation.js";
+import { uploadContributionImage } from "../services/cloudinary.js";
+
+const paymentModes = ["online", "cash", "card", "bank_transfer", "upi"];
 
 const contributionBodySchema = z.strictObject({
   memberId: z.string().regex(/^[a-f\d]{24}$/i, {
@@ -48,6 +51,9 @@ const contributionBodySchema = z.strictObject({
     }, { error: "Choose a valid contribution date." })
     .transform((value) => new Date(`${value}T00:00:00.000Z`))
     .optional(),
+  paymentMode: z.enum(paymentModes, {
+    error: "Choose a valid payment mode.",
+  }).default("online"),
 });
 
 function dateOnly(value) {
@@ -89,6 +95,8 @@ function publicContribution(contribution) {
     },
     amount: contribution.amountMinorUnits / 100,
     note: contribution.note,
+    paymentMode: contribution.paymentMode || "online",
+    imageUrl: contribution.imageUrl || null,
     date: dateOnly(contribution.contributionDate || contribution.createdAt),
     createdAt: contribution.createdAt,
   };
@@ -223,6 +231,15 @@ export async function createTripContribution(request, response, next) {
       });
     }
 
+    if (request.file && !["image/jpeg", "image/png", "image/webp", "image/avif"].includes(request.file.mimetype)) {
+      return response.status(400).json({
+        error: "Image must be a JPEG, PNG, WebP, or AVIF file.",
+      });
+    }
+
+    const uploadedImage = request.file
+      ? await uploadContributionImage(request.file.buffer)
+      : null;
     const contribution = await Contribution.create({
       tripId: trip._id,
       memberId,
@@ -230,6 +247,9 @@ export async function createTripContribution(request, response, next) {
       amountMinorUnits: Math.round(value.amount * 100),
       note: value.note,
       contributionDate: value.date || new Date(),
+      paymentMode: value.paymentMode,
+      imageUrl: uploadedImage?.secureUrl || null,
+      imagePublicId: uploadedImage?.publicId || null,
     });
 
     return response.status(201).json({

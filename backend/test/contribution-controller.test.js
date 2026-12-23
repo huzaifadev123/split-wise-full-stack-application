@@ -76,6 +76,7 @@ test("manager can record a cent-accurate contribution for a trip member", async 
   assert.equal(saved.memberId, memberId);
   assert.equal(saved.recordedBy, managerId);
   assert.equal(saved.amountMinorUnits, 1235);
+  assert.equal(saved.paymentMode, "online");
   assert.equal(response.body.contribution.amount, 12.35);
 });
 
