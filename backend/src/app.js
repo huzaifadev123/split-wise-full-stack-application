@@ -12,7 +12,7 @@ dotenv.config({ path: new URL("../.env", import.meta.url) });
 const app = express();
 
 app.use(helmet());
-app.use(cors({ origin: process.env.CLIENT_ORIGIN || "http://localhost:5175" }));
+app.use(cors({ origin: process.env.CLIENT_ORIGIN || "http://localhost:5173" }));
 app.use(express.json({ limit: "16kb" }));
 app.use("/api/auth", authRouter);
 app.use("/api/trips", tripsRouter);
