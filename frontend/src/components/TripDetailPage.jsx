@@ -389,7 +389,12 @@ export default function TripDetailPage({
                   variant="contained"
                   startIcon={<AddRoundedIcon aria-hidden="true" />}
                   onClick={() => setAddOpen(true)}
-                  sx={{ display: { xs: "none", sm: "inline-flex" } }}
+                  sx={{
+                    display: { xs: "none", sm: "inline-flex" },
+                    minWidth: 166,
+                    whiteSpace: "nowrap",
+                    flexShrink: 0,
+                  }}
                 >
                   Add contribution
                 </Button>
@@ -556,6 +561,7 @@ export default function TripDetailPage({
             sx={{
               display: "flex",
               flexDirection: { xs: "column", sm: "row" },
+              flexWrap: { xs: "nowrap", sm: "wrap" },
               gap: 1.5,
               mb: 2,
             }}
@@ -565,7 +571,11 @@ export default function TripDetailPage({
               label="Filter by member"
               value={memberFilter}
               onChange={(event) => setMemberFilter(event.target.value)}
-              sx={{ minWidth: { sm: 220 } }}
+              sx={{
+                minWidth: { sm: 220 },
+                width: { sm: "auto" },
+                flex: { sm: "1 1 220px" },
+              }}
             >
               <MenuItem value="">All members</MenuItem>
               {members.map((member) => (
@@ -580,13 +590,22 @@ export default function TripDetailPage({
               value={dateFilter}
               onChange={(event) => setDateFilter(event.target.value)}
               slotProps={{ inputLabel: { shrink: true } }}
+              sx={{
+                width: { sm: "auto" },
+                flex: { sm: "1 1 190px" },
+              }}
             />
             {canRecord && (
               <Button
                 variant="contained"
                 startIcon={<AddRoundedIcon aria-hidden="true" />}
                 onClick={() => setAddOpen(true)}
-                sx={{ display: { xs: "none", sm: "inline-flex" } }}
+                sx={{
+                  display: { xs: "none", sm: "inline-flex" },
+                  minWidth: 166,
+                  whiteSpace: "nowrap",
+                  flexShrink: 0,
+                }}
               >
                 Add contribution
               </Button>

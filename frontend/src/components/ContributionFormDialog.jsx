@@ -65,7 +65,8 @@ export default function ContributionFormDialog({
   const submit = async (event) => {
     event.preventDefault();
     const nextErrors = {};
-    if (!selectedMember) nextErrors.member = "Your account is not available as a trip member.";
+    if (!selectedMember)
+      nextErrors.member = "Your account is not available as a trip member.";
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       nextErrors.date = "Choose a valid contribution date.";
     }
@@ -140,7 +141,9 @@ export default function ContributionFormDialog({
                   label="Contribution for"
                   required
                   error={Boolean(errors.member)}
-                  helperText={errors.member || "Owner and manager can choose any member."}
+                  helperText={
+                    errors.member || "Owner and manager can choose any member."
+                  }
                 />
               )}
             />
@@ -195,11 +198,7 @@ export default function ContributionFormDialog({
             ))}
           </TextField>
           <Box>
-            <Button
-              component="label"
-              variant="outlined"
-              disabled={saving}
-            >
+            <Button component="label" variant="outlined" disabled={saving}>
               {image ? "Change image" : "Add image (optional)"}
               <input
                 hidden
@@ -228,13 +227,27 @@ export default function ContributionFormDialog({
                 Remove
               </Button>
             )}
-            <Typography variant="caption" color={imageError ? "error" : "text.secondary"} sx={{ display: "block", mt: 0.75 }}>
-              {imageError || (image ? image.name : "Optional receipt or payment proof, up to 5 MB.")}
+            <Typography
+              variant="caption"
+              color={imageError ? "error" : "text.secondary"}
+              sx={{ display: "block", mt: 0.75 }}
+            >
+              {imageError ||
+                (image
+                  ? image.name
+                  : "Optional receipt or payment proof, up to 5 MB.")}
             </Typography>
           </Box>
           <Box>
             <Typography variant="body2" fontWeight={600} sx={{ mb: 1 }}>
-              Category <Typography component="span" variant="caption" color="text.secondary">(optional)</Typography>
+              Category{" "}
+              <Typography
+                component="span"
+                variant="caption"
+                color="text.secondary"
+              >
+                (optional)
+              </Typography>
             </Typography>
             <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1 }}>
               {categories.map((item) => (
@@ -249,8 +262,13 @@ export default function ContributionFormDialog({
                 />
               ))}
             </Stack>
-            <Typography variant="caption" color="text.secondary" sx={{ mt: 0.75, display: "block" }}>
-              The current API stores categories as part of the contribution note.
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ mt: 0.75, display: "block" }}
+            >
+              The current API stores categories as part of the contribution
+              note.
             </Typography>
           </Box>
           <FormField
@@ -266,8 +284,17 @@ export default function ContributionFormDialog({
             minRows={2}
             slotProps={{ htmlInput: { maxLength: 500 } }}
           />
-          <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
-            <Button type="button" color="inherit" onClick={onClose} disabled={saving}>
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{ justifyContent: "flex-end" }}
+          >
+            <Button
+              type="button"
+              color="inherit"
+              onClick={onClose}
+              disabled={saving}
+            >
               Cancel
             </Button>
             <Button type="submit" variant="contained" disabled={saving}>
