@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
+  Autocomplete,
   Avatar,
   Box,
   Button,
@@ -45,7 +46,7 @@ export default function TripMembersPanel({
   const [remoteData, setRemoteData] = useState(null);
   const [error, setError] = useState("");
   const [refreshVersion, setRefreshVersion] = useState(0);
-  const [email, setEmail] = useState("");
+  const [selectedInvitees, setSelectedInvitees] = useState([]);
   const [emailError, setEmailError] = useState("");
   const [busy, setBusy] = useState(false);
   const [memberToRemove, setMemberToRemove] = useState(null);
@@ -82,40 +83,45 @@ export default function TripMembersPanel({
     }));
   }, [canManage, optimisticMembers, remoteData, tripMembers]);
   const invitations = remoteData?.invitations || [];
+  const invitees = remoteData?.invitees || [];
 
   const invite = async (event) => {
     event.preventDefault();
-    const normalizedEmail = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      setEmailError("Enter a valid email address.");
+    const availableInvitees = selectedInvitees.filter((invitee) => invitee.available);
+    if (availableInvitees.length === 0) {
+      setEmailError("Select at least one registered user.");
       return;
     }
 
-    const optimisticInvitation = {
-      id: `pending-${Date.now()}`,
-      email: normalizedEmail,
+    const optimisticInvitations = availableInvitees.map((invitee, index) => ({
+      id: `pending-${Date.now()}-${index}`,
+      email: invitee.email,
       createdAt: new Date().toISOString(),
-    };
+    }));
     const previousInvitations = invitations;
     setBusy(true);
     setRemoteData((current) => ({
       members: current?.members || members,
-      invitations: [optimisticInvitation, ...(current?.invitations || [])],
+      invitees: current?.invitees || invitees,
+      invitations: [...optimisticInvitations, ...(current?.invitations || [])],
     }));
     try {
-      await apiRequest(`/api/trips/${trip.id}/invitations`, {
+      const result = await apiRequest(`/api/trips/${trip.id}/invitations`, {
         method: "POST",
         token,
-        body: JSON.stringify({ email: normalizedEmail }),
+        body: JSON.stringify({
+          emails: availableInvitees.map((invitee) => invitee.email),
+        }),
       });
-      setEmail("");
+      setSelectedInvitees([]);
       setEmailError("");
       setRefreshVersion((version) => version + 1);
       onTripUpdated();
-      notify("Invitation sent.", "success");
+      notify(result.message || "Invitations sent.", "success");
     } catch (requestError) {
       setRemoteData((current) => ({
         members: current?.members || members,
+        invitees: current?.invitees || invitees,
         invitations: previousInvitations,
       }));
       notify(getErrorMessage(requestError), "error");
@@ -254,26 +260,51 @@ export default function TripMembersPanel({
             spacing={1.25}
             sx={{ alignItems: { xs: "stretch", sm: "flex-start" } }}
           >
-            <TextField
-              label="Email address"
-              type="email"
-              value={email}
-              onChange={(event) => {
-                setEmail(event.target.value);
+            <Autocomplete
+              multiple
+              options={invitees}
+              value={selectedInvitees}
+              disabled={busy}
+              disableCloseOnSelect
+              getOptionDisabled={(option) => !option.available}
+              getOptionLabel={(option) => option.email || option.username || option.fullName}
+              isOptionEqualToValue={(option, value) => option.id === value.id}
+              onChange={(_event, value) => {
+                setSelectedInvitees(value);
                 setEmailError("");
               }}
-              error={Boolean(emailError)}
-              helperText={emailError || "Invite a registered SplitWise user."}
-              disabled={busy}
-              required
+              renderOption={(props, option) => (
+                <Box component="li" {...props} key={option.id}>
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography fontWeight={600} noWrap>
+                      {option.fullName || option.username || option.email}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" noWrap>
+                      {option.email}
+                      {!option.available && ` · ${option.unavailableReason}`}
+                    </Typography>
+                  </Box>
+                </Box>
+              )}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Registered users"
+                  placeholder={selectedInvitees.length ? "Add another user" : "Search by name, username, or email"}
+                  error={Boolean(emailError)}
+                  helperText={emailError || "Select one or more registered SplitWise users."}
+                  required={selectedInvitees.length === 0}
+                />
+              )}
+              sx={{ flex: 1, minWidth: 0 }}
             />
             <Button
               type="submit"
               variant="contained"
               startIcon={<GroupAddOutlinedIcon aria-hidden="true" />}
-              disabled={busy || !email.trim()}
+              disabled={busy || selectedInvitees.filter((invitee) => invitee.available).length === 0}
             >
-              Send invite
+              Send invites
             </Button>
           </Stack>
         </Paper>
@@ -344,7 +375,7 @@ export default function TripMembersPanel({
         <Box component="section" sx={{ mt: 4 }}>
           <PageHeader
             title="Pending invitations"
-            description="Invitation management endpoints currently support sending only."
+            description="Track invitations sent to registered users."
             headingComponent="h2"
           />
           {invitations.length === 0 ? (

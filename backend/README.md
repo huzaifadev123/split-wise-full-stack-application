@@ -86,8 +86,10 @@ Trip routes require `Authorization: Bearer <token>`.
   by `POST /api/trips`.
 - `DELETE /api/trips/:tripId` permanently deletes a trip owned by the
   authenticated user. The frontend asks for confirmation first.
-- `POST /api/trips/:tripId/invitations` invites an existing account by email.
-  Invitations are in-app; no email is sent.
+- `POST /api/trips/:tripId/invitations` invites one or more existing accounts
+  with `{ "email": "..." }` or `{ "emails": ["...", "..."] }`.
+  Invitations are in-app; no email is sent. The response reports sent and
+  skipped addresses so a batch can contain already-invited users safely.
 - `GET /api/trips/invitations` lists pending invitations for the authenticated
   user.
 - `GET /api/trips/notifications` returns unread invitation-rejection notices
@@ -95,8 +97,8 @@ Trip routes require `Authorization: Bearer <token>`.
   rejected. Notices are acknowledged when fetched.
 - `POST /api/trips/invitations/:invitationId/respond` accepts or rejects an
   invitation with `{ "decision": "accept" }` or `{ "decision": "reject" }`.
-- `GET /api/trips/:tripId/members` lists members and pending invites for the
-  owner or a manager.
+- `GET /api/trips/:tripId/members` lists members, pending invites, and all
+  registered invitee options for the owner or a manager.
 - `PATCH /api/trips/:tripId/members/:userId` assigns `manager`, `treasurer`, or
   `member`; only the owner can assign roles.
 - `DELETE /api/trips/:tripId/members/:userId` removes a member. Owners and

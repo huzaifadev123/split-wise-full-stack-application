@@ -6,7 +6,11 @@ import { objectIdSchema, parseWithSchema } from "../utils/zod-validation.js";
 import { tripIdSchema } from "../utils/trip-validation.js";
 
 const inviteBodySchema = z.object({
-  email: emailSchema,
+  email: emailSchema.optional(),
+  emails: z.array(emailSchema).min(1).max(100).optional(),
+}).refine(({ email, emails }) => Boolean(email || emails?.length), {
+  message: "Choose at least one registered user to invite.",
+  path: ["emails"],
 });
 const invitationResponseBodySchema = z.object({
   decision: z.enum(["accept", "reject"], {
@@ -42,6 +46,35 @@ function memberDetails(member) {
     username: user?.username || "",
     profilePicture: user?.profilePicture || null,
     role: member.role,
+  };
+}
+
+function inviteeDetails(user, trip, currentUserId) {
+  const userId = referenceId(user._id || user.id);
+  const isMember =
+    referenceId(trip.createdBy) === userId ||
+    trip.members?.some((member) => referenceId(member.userId) === userId);
+  const hasPendingInvitation = trip.invitations?.some(
+    (invitation) =>
+      referenceId(invitation.userId) === userId &&
+      invitation.status === "pending",
+  );
+  const isSelf = userId === currentUserId;
+
+  return {
+    id: userId,
+    email: user.email,
+    fullName: user.fullName || "",
+    username: user.username || "",
+    profilePicture: user.profilePicture || null,
+    available: !isMember && !hasPendingInvitation && !isSelf,
+    unavailableReason: isSelf
+      ? "This is your account"
+      : isMember
+        ? "Already a trip member"
+        : hasPendingInvitation
+          ? "Invitation already pending"
+          : "",
   };
 }
 
@@ -192,7 +225,13 @@ export async function getTripMembers(request, response, next) {
         createdAt: invitation.createdAt,
       }));
 
-    return response.status(200).json({ members, invitations });
+    const users = await User.find({})
+      .select("fullName username email profilePicture")
+      .sort({ fullName: 1, username: 1 })
+      .lean();
+    const invitees = users.map((user) => inviteeDetails(user, trip, request.auth.userId));
+
+    return response.status(200).json({ members, invitations, invitees });
   } catch (error) {
     return next(error);
   }
@@ -206,7 +245,7 @@ export async function inviteTripMember(request, response, next) {
       details: errors,
     });
   }
-  const { email } = value;
+  const emails = [...new Set([...(value.emails || []), ...(value.email ? [value.email] : [])])];
 
   try {
     const result = await findManageableTrip(
@@ -220,49 +259,63 @@ export async function inviteTripMember(request, response, next) {
       return response.status(403).json({ error: "You cannot invite members to this trip." });
     }
 
-    const user = await User.findOne({ email }).select("_id email");
-    if (!user) {
-      return response.status(404).json({
-        error: "No registered user has that email address.",
-      });
-    }
-    const invitedUserId = referenceId(user._id);
-    if (invitedUserId === request.auth.userId) {
-      return response.status(400).json({ error: "You cannot invite yourself." });
-    }
-    if (
-      result.trip.members?.some(
-        (member) => referenceId(member.userId) === invitedUserId,
-      )
-    ) {
-      return response.status(409).json({ error: "That user is already a trip member." });
-    }
-    if (
-      result.trip.invitations?.some(
+    const users = await User.find({ email: { $in: emails } }).select("_id email");
+    const usersByEmail = new Map(users.map((user) => [user.email, user]));
+    const results = [];
+    const newInvitations = [];
+
+    for (const email of emails) {
+      const user = usersByEmail.get(email);
+      if (!user) {
+        results.push({ email, status: "skipped", reason: "No registered user has that email address." });
+        continue;
+      }
+
+      const invitedUserId = referenceId(user._id);
+      if (invitedUserId === request.auth.userId) {
+        results.push({ email, status: "skipped", reason: "You cannot invite yourself." });
+        continue;
+      }
+      if (result.trip.members?.some((member) => referenceId(member.userId) === invitedUserId)) {
+        results.push({ email, status: "skipped", reason: "That user is already a trip member." });
+        continue;
+      }
+      if (result.trip.invitations?.some(
         (invitation) =>
           referenceId(invitation.userId) === invitedUserId &&
           invitation.status === "pending",
-      )
-    ) {
-      return response.status(409).json({ error: "An invitation is already pending." });
-    }
+      )) {
+        results.push({ email, status: "skipped", reason: "An invitation is already pending." });
+        continue;
+      }
 
-    result.trip.invitations.push({
-      userId: user._id,
-      email,
-      invitedBy: request.auth.userId,
-      status: "pending",
-    });
-    await result.trip.save();
-    const invitation = result.trip.invitations.at(-1);
-
-    return response.status(201).json({
-      message: "Invitation sent.",
-      invitation: {
+      result.trip.invitations.push({
+        userId: user._id,
+        email,
+        invitedBy: request.auth.userId,
+        status: "pending",
+      });
+      const invitation = result.trip.invitations.at(-1);
+      newInvitations.push({
         id: referenceId(invitation._id),
         email,
         status: invitation.status,
-      },
+      });
+      results.push({ email, status: "sent" });
+    }
+
+    if (newInvitations.length > 0) await result.trip.save();
+    if (newInvitations.length === 0) {
+      return response.status(409).json({
+        error: "No new invitations were sent.",
+        results,
+      });
+    }
+
+    return response.status(201).json({
+      message: `${newInvitations.length} invitation${newInvitations.length === 1 ? "" : "s"} sent.`,
+      invitations: newInvitations,
+      results,
     });
   } catch (error) {
     return next(error);

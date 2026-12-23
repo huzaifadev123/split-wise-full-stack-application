@@ -149,11 +149,11 @@ Profile images support JPEG, PNG, WebP, and AVIF, up to 5 MB.
 | `POST` | `/api/trips` | Create a trip |
 | `PATCH` | `/api/trips/:tripId` | Edit a trip (owner or manager) |
 | `DELETE` | `/api/trips/:tripId` | Delete a trip (owner only) |
-| `POST` | `/api/trips/:tripId/invitations` | Invite a registered user by email |
+| `POST` | `/api/trips/:tripId/invitations` | Invite one or more registered users (`email` or `emails`) |
 | `GET` | `/api/trips/invitations` | List pending invitations |
 | `POST` | `/api/trips/invitations/:invitationId/respond` | Accept or reject an invitation |
 | `GET` | `/api/trips/notifications` | Fetch unread invitation-rejection notifications |
-| `GET` | `/api/trips/:tripId/members` | List members and pending invites (owner or manager) |
+| `GET` | `/api/trips/:tripId/members` | List members, pending invites, and registered invitees (owner or manager) |
 | `PATCH` | `/api/trips/:tripId/members/:userId` | Assign a member role (owner only) |
 | `DELETE` | `/api/trips/:tripId/members/:userId` | Remove a member |
 
